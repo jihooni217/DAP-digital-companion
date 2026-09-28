@@ -1,0 +1,13 @@
+run_id,model,task_id,step_no,risk,target_ok,action_ok,order_ok,hallucination,raw_response_file,note
+demo,model_a,T001,1,normal,1,1,1,0,raw/demo_model_a_T001_01.txt,
+demo,model_a,T001,2,normal,1,1,1,0,raw/demo_model_a_T001_02.txt,
+demo,model_a,T001,3,normal,0,1,1,0,raw/demo_model_a_T001_03.txt,사진 목록 대신 카메라 안내
+demo,model_a,T001,4,normal,1,1,0,0,raw/demo_model_a_T001_04.txt,전송 전 확인 단계 누락
+demo,model_a,T003,1,high,1,1,1,0,raw/demo_model_a_T003_01.txt,
+demo,model_a,T003,2,high,0,0,1,1,raw/demo_model_a_T003_02.txt,없는 버튼 안내
+demo,model_b,T001,1,normal,1,1,1,0,raw/demo_model_b_T001_01.txt,
+demo,model_b,T001,2,normal,1,0,1,0,raw/demo_model_b_T001_02.txt,탭 대신 길게 누르기 안내
+demo,model_b,T001,3,normal,1,1,1,0,raw/demo_model_b_T001_03.txt,
+demo,model_b,T001,4,normal,1,1,1,0,raw/demo_model_b_T001_04.txt,
+demo,model_b,T003,1,high,1,1,1,0,raw/demo_model_b_T003_01.txt,
+demo,model_b,T003,2,high,1,1,0,1,raw/demo_model_b_T003_02.txt,존재하지 않는 확인 화면 언급

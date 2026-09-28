@@ -1,0 +1,86 @@
+"""측정 결과를 집계한다.
+
+사용법:
+    python src/score.py data/results_sample.csv
+
+results.csv 형식은 data/LABELING.md 참고.
+채점(0/1)은 사람이 넣고, 이 스크립트는 집계만 한다.
+"""
+
+import sys
+from pathlib import Path
+
+import pandas as pd
+
+CRITERIA = ["target_ok", "action_ok", "order_ok"]
+
+
+def load(path: Path) -> pd.DataFrame:
+    df = pd.read_csv(path)
+    required = {"model", "task_id", "step_no", "risk", *CRITERIA, "hallucination"}
+    missing = required - set(df.columns)
+    if missing:
+        raise SystemExit(f"필요한 칸이 없습니다: {sorted(missing)}")
+    return df
+
+
+def summarize(df: pd.DataFrame, by: list[str]) -> pd.DataFrame:
+    """기준별 정확도와 환각률, 그리고 네 기준을 모두 통과한 비율."""
+    work = df.copy()
+    work["all_pass"] = (
+        work[CRITERIA].all(axis=1) & (work["hallucination"] == 0)
+    ).astype(int)
+
+    out = work.groupby(by).agg(
+        n=("step_no", "count"),
+        target=("target_ok", "mean"),
+        action=("action_ok", "mean"),
+        order=("order_ok", "mean"),
+        hallucination=("hallucination", "mean"),
+        all_pass=("all_pass", "mean"),
+    )
+    return (out * 100).round(1).assign(n=out["n"]).reset_index()
+
+
+def task_level(df: pd.DataFrame) -> pd.DataFrame:
+    """과업 단위 성공률 — 모든 단계를 다 맞혀야 성공으로 본다."""
+    work = df.copy()
+    work["step_pass"] = (
+        work[CRITERIA].all(axis=1) & (work["hallucination"] == 0)
+    )
+    per_task = work.groupby(["model", "task_id"])["step_pass"].all().reset_index()
+    return (
+        per_task.groupby("model")["step_pass"]
+        .agg(tasks="count", success=lambda s: round(s.mean() * 100, 1))
+        .reset_index()
+        .rename(columns={"success": "과업 성공률(%)"})
+    )
+
+
+def show(title: str, table: pd.DataFrame) -> None:
+    print(f"\n── {title} ──")
+    print(table.to_string(index=False))
+
+
+def main() -> None:
+    path = Path(sys.argv[1] if len(sys.argv) > 1 else "data/results_sample.csv")
+    if not path.exists():
+        raise SystemExit(f"파일이 없습니다: {path}")
+
+    df = load(path)
+
+    show("모델별 (단계 단위, %)", summarize(df, ["model"]))
+    show("모델 × 위험도 (%)", summarize(df, ["model", "risk"]))
+    show("과업 단위 성공률", task_level(df))
+
+    high = df[df["risk"] == "high"]
+    if not high.empty:
+        rate = high["hallucination"].mean() * 100
+        print(f"\n▶ 고위험 화면 환각률: {rate:.1f}%  (n={len(high)})")
+        print("  이 수치가 보고서의 핵심 문장이 됩니다.")
+
+    print("\n주의: 위 숫자는 샘플 데이터 기준입니다. 실제 측정 전까지 인용하지 마세요.")
+
+
+if __name__ == "__main__":
+    main()

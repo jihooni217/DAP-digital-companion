@@ -1,0 +1,5 @@
+task_id,step_no,screen_file,gold_target,gold_action,gold_note,labeler_a,labeler_b,agreed
+T001,1,screens/T001_01.png,대화방 하단 + 버튼,tap,키보드 왼쪽에 있음,,,no
+T001,2,screens/T001_02.png,앨범,tap,,,,no
+T001,3,screens/T001_03.png,보낼 사진,tap,여러 장 선택 가능,,,no
+T001,4,screens/T001_04.png,전송,tap,,,,no

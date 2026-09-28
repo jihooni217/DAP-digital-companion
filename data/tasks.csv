@@ -1,0 +1,4 @@
+task_id,app,category,task_name,risk,why_chosen,owner,status
+T001,카카오톡,메신저,대화방에서 사진 한 장 보내기,normal,,,draft
+T002,,공공,,normal,,,draft
+T003,,금융,,high,,,draft
