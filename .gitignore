@@ -1,0 +1,16 @@
+# 비밀
+.env
+*.key
+
+# 결과물 (원문 응답은 용량이 큼 — 필요한 것만 골라 커밋)
+results/**/raw/
+
+# 파이썬
+__pycache__/
+*.pyc
+.venv/
+venv/
+
+# OS
+.DS_Store
+Thumbs.db
