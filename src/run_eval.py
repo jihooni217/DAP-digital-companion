@@ -39,9 +39,15 @@ def main() -> None:
     tasks = {t["task_id"]: t for t in load_rows(Path(args.tasks))}
 
     out_dir = ROOT / "results" / args.run / args.model
+    scored_path = out_dir / "results.csv"
+    # 이미 있는 실행은 덮어쓰지 않는다. 사람이 넣은 채점이 지워지기 때문이다.
+    if scored_path.exists():
+        raise SystemExit(
+            f"이미 있는 실행입니다: {scored_path}\n"
+            "다른 --run 이름을 쓰세요. (생략하면 실행 시각으로 정해집니다)"
+        )
     (out_dir / "raw").mkdir(parents=True, exist_ok=True)
 
-    scored_path = out_dir / "results.csv"
     fields = [
         "run_id", "model", "task_id", "step_no", "risk",
         "target_ok", "action_ok", "order_ok", "hallucination",

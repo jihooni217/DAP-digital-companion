@@ -21,6 +21,16 @@ def load(path: Path) -> pd.DataFrame:
     missing = required - set(df.columns)
     if missing:
         raise SystemExit(f"필요한 칸이 없습니다: {sorted(missing)}")
+
+    # 채점이 덜 된 시트를 집계하면 n과 비율의 분모가 어긋난다. 멈춘다.
+    blank = df[[*CRITERIA, "hallucination"]].isna().any(axis=1)
+    if blank.any():
+        rows = df.loc[blank, ["model", "task_id", "step_no"]]
+        listing = "\n".join(f"  {r.model} {r.task_id} {r.step_no}단계" for r in rows.itertuples())
+        raise SystemExit(
+            f"채점이 비어 있는 행이 {blank.sum()}건 있습니다 (전체 {len(df)}건).\n"
+            f"{listing}\n모두 채운 뒤 다시 실행하세요."
+        )
     return df
 
 
