@@ -20,8 +20,12 @@ create table if not exists public.survey_responses (
   q4_scary        text check (char_length(q4_scary) <= 1000),
   q5_ai_used      text check (q5_ai_used in ('있음', '없음')),
   q5_detail       text check (char_length(q5_detail) <= 1000),
-  q6_elder_family text check (char_length(q6_elder_family) <= 1000)          -- 40·50대 응답자만
+  q6_elder_family text check (char_length(q6_elder_family) <= 1000),         -- 40·50대 응답자만
+  q6_elder_tasks  jsonb check (q6_elder_tasks is null or jsonb_typeof(q6_elder_tasks) = 'array'), -- 40·50대: 가족이 도와 달라는 과업
+  filled_by       text check (filled_by in ('직접', '도움', '대신'))         -- 누가 입력했는지
 );
+-- q2_tasks 값: 혼자 할 수 있음 / 도움 받으면 함 / 해 봤는데 포기 / 안 해 봄-하고 싶음 / 안 해 봄-필요 없음
+-- q1_frequent 는 2판(10/28)부터 묻지 않는다.
 
 alter table public.survey_responses enable row level security;
 
