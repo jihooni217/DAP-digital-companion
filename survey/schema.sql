@@ -22,8 +22,11 @@ create table if not exists public.survey_responses (
   q5_detail       text check (char_length(q5_detail) <= 1000),
   q6_elder_family text check (char_length(q6_elder_family) <= 1000),         -- 40·50대 응답자만
   q6_elder_tasks  jsonb check (q6_elder_tasks is null or jsonb_typeof(q6_elder_tasks) = 'array'), -- 40·50대: 가족이 도와 달라는 과업
-  filled_by       text check (filled_by in ('직접', '도움', '대신'))         -- 누가 입력했는지
+  filled_by       text check (filled_by in ('직접', '도움', '대신')),        -- 누가 입력했는지
+  q4_scary_choices jsonb check (q4_scary_choices is null or jsonb_typeof(q4_scary_choices) = 'array'), -- 겁났던 화면 (여러 개)
+  q5_result       text check (q5_result in ('됨', '반반', '안 됨', '모름'))   -- AI가 알려 준 대로 해서 됐는지
 );
+-- 10/28: q3_ask_others·q5_detail 은 묻지 않는다 (글 칸 줄이기). q2_other 에 "막혔거나 부탁한 일"을 합쳐 받는다.
 -- q2_tasks 값: 혼자 할 수 있음 / 도움 받으면 함 / 해 봤는데 포기 / 안 해 봄-하고 싶음 / 안 해 봄-필요 없음
 -- q1_frequent 는 2판(10/28)부터 묻지 않는다.
 
