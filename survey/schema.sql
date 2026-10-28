@@ -7,13 +7,15 @@
 create table if not exists public.survey_responses (
   id              bigint generated always as identity primary key,
   created_at      timestamptz not null default now(),
-  -- 응답자 번호·받은 팀원은 두지 않는다 (익명성). 응답 구분은 id 와 created_at 으로 한다.
+  -- 응답자 번호·받은 팀원은 두지 않는다 (누구의 응답인지 알 수 있는 정보를 줄이기 위해).
+  -- 응답 구분은 id 와 created_at 으로 한다.
   consent         boolean not null check (consent),                           -- 동의 없으면 저장 안 됨
   age_band        text check (age_band in ('40대', '50대', '60대', '70대', '80대 이상')),
   device          text check (device in ('갤럭시(안드로이드)', '아이폰', '모름')),
   usage_years     text check (usage_years in ('1년 미만', '1~5년', '5년 이상')),
   q1_frequent     text check (char_length(q1_frequent) <= 1000),
   q2_tasks        jsonb,                                                      -- {"카톡으로 사진 보내기": "혼자 할 수 있음", …}
+  q2_other        text check (char_length(q2_other) <= 1000),                 -- 목록에 없는 어려운 일
   q3_ask_others   text check (char_length(q3_ask_others) <= 1000),
   q4_scary        text check (char_length(q4_scary) <= 1000),
   q5_ai_used      text check (q5_ai_used in ('있음', '없음')),
