@@ -17,7 +17,8 @@ create table if not exists public.survey_responses (
   q3_ask_others   text check (char_length(q3_ask_others) <= 1000),
   q4_scary        text check (char_length(q4_scary) <= 1000),
   q5_ai_used      text check (q5_ai_used in ('있음', '없음')),
-  q5_detail       text check (char_length(q5_detail) <= 1000)
+  q5_detail       text check (char_length(q5_detail) <= 1000),
+  q6_elder_family text check (char_length(q6_elder_family) <= 1000)          -- 40·50대 응답자만
 );
 
 alter table public.survey_responses enable row level security;
