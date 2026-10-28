@@ -1,0 +1,148 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>스마트폰 사용 경험 설문</title>
+<style>
+  :root { --bg:#fff; --fg:#1a1a1a; --muted:#666; --line:#ddd; --accent:#1f6feb; --ok:#1a7f37; --err:#cf222e; }
+  @media (prefers-color-scheme: dark) { :root { --bg:#111; --fg:#eee; --muted:#aaa; --line:#333; --accent:#4c8dff; --ok:#3fb950; --err:#ff6b6b; } }
+  * { box-sizing:border-box; }
+  body { margin:0; padding:16px; background:var(--bg); color:var(--fg); font:16px/1.5 system-ui, sans-serif; }
+  main { max-width:720px; margin:0 auto; }
+  h1 { font-size:1.4rem; }
+  fieldset { border:1px solid var(--line); border-radius:8px; margin:0 0 16px; padding:12px 16px; }
+  legend { font-weight:600; padding:0 4px; }
+  label { display:block; margin:6px 0; }
+  .hint { color:var(--muted); font-size:.9rem; }
+  input[type=text], textarea, select { width:100%; padding:8px; font:inherit; border:1px solid var(--line); border-radius:6px; background:var(--bg); color:var(--fg); }
+  textarea { min-height:64px; }
+  table { width:100%; border-collapse:collapse; font-size:.9rem; }
+  th, td { border-bottom:1px solid var(--line); padding:6px 4px; text-align:center; }
+  th:first-child, td:first-child { text-align:left; }
+  .scroll { overflow-x:auto; }
+  .row { display:flex; gap:12px; flex-wrap:wrap; }
+  .row label { display:inline-flex; gap:4px; align-items:center; }
+  button { padding:12px 20px; font:inherit; border:0; border-radius:8px; background:var(--accent); color:#fff; cursor:pointer; }
+  button:disabled { opacity:.5; }
+  #msg { margin-top:12px; font-weight:600; }
+  .ok { color:var(--ok); } .err { color:var(--err); }
+  .script { background:color-mix(in srgb, var(--accent) 10%, transparent); padding:10px 12px; border-radius:6px; }
+</style>
+</head>
+<body>
+<main>
+<h1>스마트폰 사용 경험 설문</h1>
+
+<form id="f">
+  <fieldset>
+    <legend>안내</legend>
+    <p class="script">대구대학교 학생 팀의 과제로, 스마트폰을 쓰실 때 어떤 점이 편하고 어떤 점이 어려운지 여쭤봅니다.
+      5분 정도 걸립니다. 이름이나 연락처는 묻지 않으며, 답하기 어려운 질문은 넘어가셔도 됩니다.
+      응답은 과제 분석에만 쓰입니다.</p>
+    <p class="hint">빈칸에 이름·연락처·주소는 적지 말아 주세요.</p>
+    <label><input type="checkbox" name="consent" required> 위 내용을 읽었고 응답에 동의합니다</label>
+  </fieldset>
+
+  <fieldset>
+    <legend>Q0. 기본 정보</legend>
+    <div class="row" data-radio="age_band">연령대:</div>
+    <div class="row" data-radio="device">휴대폰:</div>
+    <div class="row" data-radio="usage_years">스마트폰을 쓰신 지:</div>
+  </fieldset>
+
+  <fieldset>
+    <legend>Q1. 스마트폰으로 자주 하시는 것</legend>
+    <textarea name="q1_frequent" maxlength="1000"></textarea>
+  </fieldset>
+
+  <fieldset>
+    <legend>Q2. 해 보신 적이 있나요?</legend>
+    <div class="scroll"><table id="q2"></table></div>
+  </fieldset>
+
+  <fieldset>
+    <legend>Q3. 어려워서 부탁하시는 것 / 최근에 물어보신 것</legend>
+    <textarea name="q3_ask_others" maxlength="1000"></textarea>
+  </fieldset>
+
+  <fieldset>
+    <legend>Q4. 잘못 누를까 봐 무서웠던 화면</legend>
+    <textarea name="q4_scary" maxlength="1000"></textarea>
+  </fieldset>
+
+  <fieldset>
+    <legend>Q5. AI(제미나이, ChatGPT, 빅스비 등)에게 물어본 적</legend>
+    <div class="row" data-radio="q5_ai_used"></div>
+    <label>있으시면: 무엇을 물어보셨고, 알려 준 대로 하니 되셨나요?<br>
+      없으시면: 휴대폰 화면을 찍어 보여 주면 무엇을 누를지 알려 준다면 써 보시겠어요? 그 이유는요?
+      <textarea name="q5_detail" maxlength="1000"></textarea></label>
+  </fieldset>
+
+  <button type="submit">저장</button>
+  <div id="msg" role="status"></div>
+</form>
+</main>
+
+<script>
+// ── 설정: 설문용 Supabase 프로젝트 (알바가드 프로젝트 아님) ──
+// anon(publishable) 키만 넣는다. service_role 키는 절대 넣지 않는다.
+const SUPABASE_URL = "https://ymxxwofzpibaffhzcgwi.supabase.co";  // dap-survey 프로젝트
+const SUPABASE_ANON_KEY = "sb_publishable_3QVy3gh9Ye0DxglzC7XtZA_YaIeerDe";
+
+const RADIOS = {
+  age_band: ["40대", "50대", "60대", "70대", "80대 이상"],
+  device: ["갤럭시(안드로이드)", "아이폰", "모름"],
+  usage_years: ["1년 미만", "1~5년", "5년 이상"],
+  q5_ai_used: ["있음", "없음"],
+};
+const TASKS = ["카톡으로 사진 보내기", "카톡 음성메시지 보내기", "글씨 크게 하기", "앱 설치하기",
+  "와이파이 연결하기", "기차·버스 표 예매", "병원 예약·조회", "정부24 등 증명서 발급",
+  "은행 앱 잔액 조회", "은행 앱 송금"];
+const LEVELS = ["혼자 할 수 있음", "도움 받으면 함", "해 봤는데 포기", "안 해 봄"];
+
+for (const [name, opts] of Object.entries(RADIOS)) {
+  const box = document.querySelector(`[data-radio="${name}"]`);
+  for (const o of opts) {
+    const l = document.createElement("label");
+    l.innerHTML = `<input type="radio" name="${name}" value="${o}"> ${o}`;
+    box.appendChild(l);
+  }
+}
+const q2 = document.getElementById("q2");
+q2.innerHTML = `<tr><th>일</th>${LEVELS.map(l => `<th>${l}</th>`).join("")}</tr>` +
+  TASKS.map((t, i) => `<tr><td>${t}</td>${LEVELS.map(l =>
+    `<td><input type="radio" name="q2_${i}" value="${l}" aria-label="${t} ${l}"></td>`).join("")}</tr>`).join("");
+
+const f = document.getElementById("f"), msg = document.getElementById("msg");
+const val = n => (f.elements[n]?.value || "").trim() || null;
+
+f.addEventListener("submit", async e => {
+  e.preventDefault();
+  if (!SUPABASE_URL || !SUPABASE_ANON_KEY) { show("설정이 비어 있습니다 (SUPABASE_URL / KEY)", false); return; }
+  const tasks = {};
+  TASKS.forEach((t, i) => { const v = val(`q2_${i}`); if (v) tasks[t] = v; });
+  const row = {
+    consent: f.elements.consent.checked,
+    age_band: val("age_band"), device: val("device"), usage_years: val("usage_years"),
+    q1_frequent: val("q1_frequent"), q2_tasks: tasks,
+    q3_ask_others: val("q3_ask_others"), q4_scary: val("q4_scary"),
+    q5_ai_used: val("q5_ai_used"), q5_detail: val("q5_detail"),
+  };
+  const btn = f.querySelector("button"); btn.disabled = true;
+  try {
+    const r = await fetch(`${SUPABASE_URL}/rest/v1/survey_responses`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json", apikey: SUPABASE_ANON_KEY,
+                 Authorization: `Bearer ${SUPABASE_ANON_KEY}`, Prefer: "return=minimal" },
+      body: JSON.stringify(row),
+    });
+    if (r.ok) { show(`저장했습니다. (${new Date().toLocaleTimeString()})`, true); f.reset(); }
+    else show(`저장 실패 (${r.status}): ${(await r.text()).slice(0, 200)}`, false);
+  } catch (err) { show(`연결 실패: ${err}`, false); }
+  btn.disabled = false;
+});
+function show(t, ok) { msg.textContent = t; msg.className = ok ? "ok" : "err"; }
+</script>
+</body>
+</html>
