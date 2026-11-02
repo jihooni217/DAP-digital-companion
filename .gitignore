@@ -14,3 +14,6 @@ venv/
 # OS
 .DS_Store
 Thumbs.db
+
+# 설문 응답 원본 (개인 식별 가능성 — 저장소에 올리지 않음)
+data/survey_responses*.csv
