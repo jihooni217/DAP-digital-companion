@@ -1,0 +1,266 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light only">
+<title>한 걸음 — 가족 확인 기록</title>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard.min.css">
+<style>
+  /* 팀원(관찰자)이 쓰는 화면이다. 참여자 화면(index.html)과 같은 색을 쓰되 글씨는 조금 작게, 버튼은 크게. */
+  :root {
+    color-scheme:light only;
+    --bg:#faf0e6; --band:#efe2d2; --field:#ffffff; --ink:#111111; --sub:#3f3a35; --line:#7d746b;
+    --pick:#ffd84d; --stop:#b00020;
+    --font:"Pretendard", "Apple SD Gothic Neo", "Malgun Gothic", system-ui, sans-serif;
+  }
+  * { box-sizing:border-box; }
+  body { margin:0; background:var(--band); color:var(--ink); font:18px/1.55 var(--font); word-break:keep-all; }
+  main { max-width:640px; margin:0 auto; background:var(--bg); min-height:100vh; padding:20px 16px 40px; }
+  [hidden] { display:none !important; }
+  h1 { font-size:24px; margin:0 0 4px; }
+  h2 { font-size:20px; margin:28px 0 12px; }
+  .sub { color:var(--sub); font-size:16px; margin:0; }
+  .box { background:var(--band); border-radius:12px; padding:12px 16px; font-size:16px; margin-top:12px; }
+  label.f { display:block; font-weight:700; margin:16px 0 6px; }
+  input[type=text], select, textarea { width:100%; min-height:52px; padding:10px 12px; font:inherit; color:var(--ink);
+    background:var(--field); border:2px solid var(--line); border-radius:10px; }
+  textarea { min-height:80px; }
+  .opts { display:flex; flex-wrap:wrap; gap:8px; }
+  .opt { position:relative; }
+  .opt input { position:absolute; opacity:0; inset:0; margin:0; cursor:pointer; }
+  .opt span { display:block; padding:10px 16px; border:2px solid var(--line); border-radius:10px; background:var(--field); font-weight:600; }
+  .opt input:checked + span { background:var(--pick); border:3px solid var(--ink); font-weight:800; }
+  .consent { display:flex; gap:12px; align-items:flex-start; margin-top:12px; font-weight:700; }
+  .consent input { width:28px; height:28px; flex:none; margin-top:2px; accent-color:#111; }
+  .btn { display:block; width:100%; min-height:56px; margin-top:12px; font:inherit; font-weight:800; border-radius:12px; cursor:pointer; }
+  .btn-main { border:0; background:var(--ink); color:#fff; }
+  .btn-sub { border:2px solid var(--line); background:var(--field); color:var(--ink); }
+  .btn:disabled { opacity:.4; cursor:default; }
+
+  .timer { font-size:64px; font-weight:800; text-align:center; font-variant-numeric:tabular-nums; margin:12px 0 0; }
+  .timer.over { color:var(--stop); }
+  .over-note { text-align:center; color:var(--stop); font-weight:700; margin:0; }
+  .counters { display:grid; grid-template-columns:1fr 1fr; gap:10px; margin-top:16px; }
+  .counter { border:2px solid var(--line); border-radius:12px; background:var(--field); padding:10px; text-align:center; }
+  .counter b { display:block; font-size:36px; line-height:1.2; }
+  .counter button { font:inherit; font-weight:800; border-radius:10px; cursor:pointer; }
+  .counter .plus { width:100%; min-height:52px; margin-top:6px; border:0; background:var(--ink); color:#fff; }
+  .counter .minus { margin-top:6px; padding:2px 12px; border:1px solid var(--line); background:var(--field); font-size:14px; }
+  .ends { display:grid; gap:10px; margin-top:20px; }
+
+  table { width:100%; border-collapse:collapse; font-size:15px; margin-top:8px; }
+  th, td { border-bottom:1px solid var(--line); padding:6px 4px; text-align:left; }
+  th { font-weight:800; }
+  td.n { text-align:right; font-variant-numeric:tabular-nums; }
+  .msg { font-weight:800; margin-top:12px; }
+  .msg.err { color:var(--stop); }
+</style>
+</head>
+<body>
+<main>
+  <h1>가족 확인 기록 (4차시)</h1>
+  <p class="sub">팀원이 옆에서 보며 적는 화면입니다. 참여자는 휴대폰과 「한 걸음」 화면만 봅니다.</p>
+
+  <!-- 1. 참여자 -->
+  <section id="v-person">
+    <h2>1. 참여자</h2>
+    <div class="box">
+      <b>시작 전에 읽어 드리기</b><br>
+      "휴대폰 안내 프로그램이 쓸 만한지 시험해 보는 거예요. 잘하고 못하고를 보는 게 아니에요.
+      이름은 적지 않고, 걸린 시간과 막힌 곳만 적어요. 돈 보내기나 결제는 하지 않아요.
+      힘드시면 언제든 그만하셔도 돼요."
+    </div>
+    <label class="f" for="observer">기록하는 팀원</label>
+    <input type="text" id="observer" maxlength="20">
+    <label class="f" for="participant">참여자 번호 <span class="sub">(이름 말고 P01, P02 …)</span></label>
+    <input type="text" id="participant" maxlength="10" placeholder="P01">
+    <label class="f">나이대</label>
+    <div class="opts" data-name="age_band"></div>
+    <label class="f">휴대폰</label>
+    <div class="opts" data-name="device"></div>
+    <label class="consent"><input type="checkbox" id="consent"> 위 내용을 읽어 드렸고, 참여에 동의하셨습니다</label>
+    <button type="button" class="btn btn-main" id="to-task">다음</button>
+    <p class="msg err" id="person-msg"></p>
+  </section>
+
+  <!-- 2. 과업과 조건 -->
+  <section id="v-task" hidden>
+    <h2>2. 이번에 할 일 <span class="sub" id="who"></span></h2>
+    <label class="f" for="task">과업 <span class="sub">(돈·인증이 걸린 과업은 가족 확인에서 하지 않습니다)</span></label>
+    <select id="task"></select>
+    <label class="f">방식</label>
+    <div class="opts" data-name="condition"></div>
+    <div class="box" id="order-hint"></div>
+    <button type="button" class="btn btn-main" id="start">시작 (시간 재기)</button>
+    <button type="button" class="btn btn-sub" id="change-person">다른 참여자로 바꾸기</button>
+  </section>
+
+  <!-- 3. 진행 -->
+  <section id="v-run" hidden>
+    <h2 id="run-title"></h2>
+    <p class="timer" id="timer">0:00</p>
+    <p class="over-note" id="over" hidden>5분이 지났어요. 그만하셔도 됩니다.</p>
+    <div class="counters" id="counters"></div>
+    <div class="ends">
+      <button type="button" class="btn btn-main" data-outcome="성공">혼자 끝까지 했어요</button>
+      <button type="button" class="btn btn-sub" data-outcome="도움받아 성공">팀원이 도와줘서 끝냈어요</button>
+      <button type="button" class="btn btn-sub" data-outcome="실패·중단">못 했어요 / 그만뒀어요</button>
+    </div>
+  </section>
+
+  <!-- 4. 마무리 질문과 저장 -->
+  <section id="v-end" hidden>
+    <h2>4. 마무리</h2>
+    <p id="end-summary"></p>
+    <div id="hg-questions">
+      <label class="f">참여자께: "안내가 알아보기 쉬웠어요?"</label>
+      <div class="opts" data-name="ease"></div>
+      <label class="f">참여자께: "다음에도 쓰고 싶으세요?"</label>
+      <div class="opts" data-name="reuse"></div>
+    </div>
+    <label class="f" for="note">메모 <span class="sub">(막힌 화면, 하신 말씀 등. 이름·번호는 적지 않기)</span></label>
+    <textarea id="note" maxlength="300"></textarea>
+    <button type="button" class="btn btn-main" id="save">저장</button>
+    <button type="button" class="btn btn-sub" id="discard">저장하지 않고 다시 하기</button>
+    <p class="msg" id="save-msg"></p>
+  </section>
+
+  <h2>지금까지 기록</h2>
+  <div id="summary"></div>
+  <table><thead><tr><th>참여자</th><th>과업</th><th>방식</th><th>결과</th><th class="n">초</th><th class="n">힌트</th></tr></thead>
+    <tbody id="rows"></tbody></table>
+</main>
+
+<script>
+const $ = id => document.getElementById(id);
+const OPTS = {
+  age_band: ["50대 이하", "60대", "70대", "80대 이상"],
+  device: ["갤럭시", "아이폰", "기타"],
+  condition: ["혼자 해 보기", "한 걸음과 함께"],
+  ease: ["쉬웠어요", "보통이에요", "어려웠어요"],
+  reuse: ["네", "모르겠어요", "아니요"],
+};
+for (const [name, list] of Object.entries(OPTS)) {
+  document.querySelector(`[data-name="${name}"]`).innerHTML =
+    list.map(v => `<label class="opt"><input type="radio" name="${name}" value="${v}"><span>${v}</span></label>`).join("");
+}
+const pick = name => document.querySelector(`input[name="${name}"]:checked`)?.value || "";
+const show = v => ["v-person", "v-task", "v-run", "v-end"].forEach(x => $(x).hidden = x !== v);
+
+let tasks = [], records = [], run = null, timerId = null;
+
+async function refresh() {
+  records = (await (await fetch("/api/records")).json()).records;
+  $("rows").innerHTML = records.slice().reverse().map(r =>
+    `<tr><td>${esc(r.participant)}</td><td>${esc(r.task_name.split(" — ")[0])}</td><td>${esc(r.condition)}</td>` +
+    `<td>${esc(r.outcome)}</td><td class="n">${esc(r.seconds)}</td><td class="n">${esc(r.hints)}</td></tr>`).join("");
+  // 방식별 요약: 몇 번 해서 혼자 성공 몇 번, 평균 시간·힌트
+  const lines = OPTS.condition.map(c => {
+    const rs = records.filter(r => r.condition === c);
+    if (!rs.length) return `${c}: 아직 없음`;
+    const ok = rs.filter(r => r.outcome === "성공").length;
+    const avg = k => (rs.reduce((s, r) => s + Number(r[k] || 0), 0) / rs.length).toFixed(1);
+    return `${c}: ${rs.length}번 중 혼자 성공 ${ok}번 · 평균 ${avg("seconds")}초 · 힌트 평균 ${avg("hints")}번`;
+  });
+  $("summary").innerHTML = `<div class="box">${lines.join("<br>")}<br><span class="sub">사람 수가 적어 비율로 말하지 않습니다. 사례로 씁니다.</span></div>`;
+}
+const esc = s => String(s ?? "").replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+
+async function loadTasks() {
+  tasks = (await (await fetch("/api/tasks")).json()).tasks.filter(t => t.risk !== "high");
+  $("task").innerHTML = tasks.map(t =>
+    `<option value="${t.task_id}">${esc(t.task_name.split(" — ")[0].replace(/\s*\([^)]*\)/g, ""))}</option>`).join("");
+}
+
+$("to-task").onclick = () => {
+  const miss = [];
+  if (!$("participant").value.trim()) miss.push("참여자 번호");
+  if (!pick("age_band")) miss.push("나이대");
+  if (!$("consent").checked) miss.push("동의");
+  $("person-msg").textContent = miss.length ? `빠진 칸: ${miss.join(", ")}` : "";
+  if (miss.length) return;
+  toTask();
+};
+function toTask() {
+  const p = $("participant").value.trim().toUpperCase();
+  $("participant").value = p;
+  $("who").textContent = `— ${p}, ${pick("age_band")}`;
+  const done = records.filter(r => r.participant === p).length;
+  // 같은 과업을 두 번 하면 두 번째가 쉬워진다. 사람마다 순서를 바꾸게 안내한다.
+  const odd = (parseInt(p.replace(/\D/g, "")) || 1) % 2 === 1;
+  $("order-hint").innerHTML = `이 참여자의 ${done + 1}번째 시도입니다.<br>` +
+    `같은 과업을 두 번 하면 두 번째가 쉬워져요. 번호가 <b>${odd ? "홀수라 「혼자 해 보기」를 먼저" : "짝수라 「한 걸음과 함께」를 먼저"}</b> 해 주세요.`;
+  show("v-task");
+}
+$("change-person").onclick = () => { $("consent").checked = false; show("v-person"); };
+
+const COUNTERS = [
+  ["hints", "힌트 요청", "도와 달라고 하셨을 때"],
+  ["wrong_taps", "잘못 누름", "엉뚱한 곳을 눌렀을 때"],
+  ["gate_stops", "Gate 멈춤", "「한 걸음」이 멈췄을 때"],
+  ["wrong_guides", "AI 안내 틀림", "안내대로 했는데 틀렸을 때"],
+];
+$("start").onclick = () => {
+  const condition = pick("condition");
+  if (!condition) return alert("방식을 골라 주세요");
+  const t = tasks.find(x => x.task_id === $("task").value);
+  const hg = condition === "한 걸음과 함께";
+  run = { task: t, condition, counts: { hints: 0, wrong_taps: 0, gate_stops: 0, wrong_guides: 0 }, start: Date.now() };
+  $("run-title").textContent = `3. ${$("task").selectedOptions[0].textContent} — ${condition}`;
+  $("counters").innerHTML = COUNTERS.filter(([k]) => hg || !["gate_stops", "wrong_guides"].includes(k)).map(([k, label, help]) =>
+    `<div class="counter"><div>${label}</div><b id="c-${k}">0</b><div class="sub">${help}</div>
+      <button type="button" class="plus" data-k="${k}">+1</button><button type="button" class="minus" data-k="${k}">−1 되돌리기</button></div>`).join("");
+  $("over").hidden = true; $("timer").classList.remove("over");
+  tick(); timerId = setInterval(tick, 500);
+  show("v-run");
+};
+$("counters").onclick = e => {
+  const k = e.target.dataset.k;
+  if (!k) return;
+  run.counts[k] = Math.max(0, run.counts[k] + (e.target.classList.contains("plus") ? 1 : -1));
+  $(`c-${k}`).textContent = run.counts[k];
+};
+function tick() {
+  const s = Math.floor((Date.now() - run.start) / 1000);
+  $("timer").textContent = `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
+  if (s >= 300) { $("timer").classList.add("over"); $("over").hidden = false; }
+}
+document.querySelectorAll("[data-outcome]").forEach(b => b.onclick = () => {
+  clearInterval(timerId);
+  run.seconds = Math.round((Date.now() - run.start) / 1000);
+  run.outcome = b.dataset.outcome;
+  $("end-summary").textContent = `${run.outcome} · ${run.seconds}초 · 힌트 ${run.counts.hints}번`;
+  $("hg-questions").hidden = run.condition !== "한 걸음과 함께";
+  document.querySelectorAll('#v-end input[type=radio]').forEach(i => i.checked = false);
+  $("note").value = ""; $("save-msg").textContent = ""; $("save").disabled = false;
+  show("v-end");
+});
+$("discard").onclick = () => toTask();
+
+$("save").onclick = async () => {
+  $("save").disabled = true;
+  const p = $("participant").value.trim();
+  const body = {
+    observer: $("observer").value, participant: p, age_band: pick("age_band"), device: pick("device"),
+    consent: $("consent").checked ? "yes" : "", task_id: run.task.task_id, task_name: run.task.task_name,
+    condition: run.condition, order_no: records.filter(r => r.participant === p).length + 1,
+    outcome: run.outcome, seconds: run.seconds, ...run.counts,
+    ease: pick("ease"), reuse: pick("reuse"), note: $("note").value,
+  };
+  try {
+    const r = await fetch("/api/record", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+    const d = await r.json();
+    if (!r.ok) throw new Error(d.error);
+    await refresh();
+    toTask();
+  } catch (e) {
+    $("save-msg").className = "msg err"; $("save-msg").textContent = `저장하지 못했어요: ${e.message}`;
+    $("save").disabled = false;
+  }
+};
+
+Promise.all([loadTasks(), refresh()]).catch(() => { document.body.insertAdjacentHTML("afterbegin", "<p class='msg err'>서버에 연결하지 못했어요.</p>"); });
+</script>
+</body>
+</html>
