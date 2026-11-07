@@ -1,0 +1,283 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#faf0e6">
+<meta name="color-scheme" content="light only">
+<title>한 걸음</title>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard.min.css">
+<style>
+  /*
+    설문(survey/index.html)과 같은 시각 언어를 쓴다: 리넨 바탕 고정, 노랑 강조, 검은 버튼, 큰 글씨.
+    근거는 docs/설문_디자인_근거.md. 팀원 기획서의 원칙(한 번에 한 행동, 쉬운 말, 큰 버튼,
+    다시 듣기·그만하기, 불확실하면 추측하지 않기)을 따른다 (docs/참고_팀원기획서_가져온것.md).
+    글자: 18 보조 · 20 본문 · 24 질문 · 40 안내 대상
+  */
+  :root {
+    color-scheme:light only;
+    --bg:#faf0e6; --band:#efe2d2; --field:#ffffff; --ink:#111111; --sub:#3f3a35; --line:#7d746b;
+    --pick:#ffd84d; --stop:#b00020; --stop-bg:#fde8ea;
+    --font:"Pretendard", "Apple SD Gothic Neo", "Malgun Gothic", system-ui, sans-serif;
+  }
+  * { box-sizing:border-box; }
+  html { -webkit-text-size-adjust:100%; }
+  body { margin:0; background:var(--band); color:var(--ink); font:20px/1.6 var(--font); word-break:keep-all; }
+  main { max-width:560px; margin:0 auto; background:var(--bg); min-height:100vh; padding:24px 20px 40px; }
+  [hidden] { display:none !important; }
+
+  .top { display:flex; justify-content:space-between; align-items:baseline; margin-bottom:24px; }
+  .brand { font-size:28px; font-weight:800; margin:0; }
+  .step-no { font-size:18px; font-weight:700; color:var(--sub); }
+  h2 { font-size:24px; line-height:1.45; font-weight:800; margin:0 0 16px; }
+  .hint { color:var(--sub); font-size:18px; margin:8px 0 0; }
+
+  .stack { display:grid; gap:12px; }
+  .btn { display:flex; align-items:center; justify-content:center; width:100%; min-height:64px; padding:12px 16px;
+         font:inherit; font-weight:800; border-radius:12px; cursor:pointer; text-align:center; }
+  .btn-main { border:0; background:var(--ink); color:#fff; }
+  .btn-sub { border:2px solid var(--line); background:var(--field); color:var(--ink); }
+  .btn:disabled { opacity:.45; cursor:default; }
+  .task { justify-content:flex-start; text-align:left; font-weight:700; }
+  .task.high::after { content:"멈춤 안내"; margin-left:auto; padding-left:12px; font-size:16px; color:var(--stop); font-weight:700; }
+  input[type=text] { width:100%; min-height:60px; padding:12px 16px; font:inherit; border:2px solid var(--line);
+                     border-radius:12px; background:var(--field); color:var(--ink); }
+
+  .upload { display:block; position:relative; border:3px dashed var(--line); border-radius:16px; background:var(--field);
+            padding:32px 16px; text-align:center; font-weight:800; cursor:pointer; }
+  .upload input { position:absolute; inset:0; opacity:0; cursor:pointer; }
+  .preview { display:block; max-width:100%; max-height:360px; margin:16px auto 0; border:2px solid var(--line); border-radius:12px; }
+
+  /* 안내 카드: 할 일 하나만 크게 */
+  .card { border:3px solid var(--ink); border-radius:16px; background:var(--field); padding:24px 20px; }
+  .card .verb { font-size:22px; font-weight:700; margin:0; }
+  .card .target { display:inline-block; margin:12px 0; padding:4px 12px; background:var(--pick); border-radius:8px;
+                  font-size:40px; line-height:1.25; font-weight:800; }
+  .card .why { color:var(--sub); font-size:18px; margin:8px 0 0; }
+  .stopcard { border-color:var(--stop); background:var(--stop-bg); }
+  .stopcard h2 { color:var(--stop); font-size:30px; }
+  .stopcard ul { margin:0; padding-left:24px; }
+  .row2 { display:grid; grid-template-columns:1fr 1fr; gap:12px; }
+
+  details { margin-top:24px; font-size:16px; color:var(--sub); }
+  details pre { white-space:pre-wrap; font:inherit; background:var(--band); padding:12px; border-radius:8px; }
+  .loading { padding:48px 0; text-align:center; font-size:24px; font-weight:800; }
+  .error { color:var(--stop); font-weight:800; margin-top:16px; }
+  footer { margin-top:40px; color:var(--sub); font-size:16px; }
+</style>
+</head>
+<body>
+<main>
+  <div class="top"><p class="brand">한 걸음</p><span class="step-no" id="step-no"></span></div>
+
+  <!-- 1. 하려는 일 고르기 -->
+  <section id="v-task">
+    <h2>무엇을 하고 싶으세요?</h2>
+    <div class="stack" id="tasks"></div>
+    <p class="hint" style="margin-top:24px">목록에 없으면 적어 주세요</p>
+    <div class="stack" style="margin-top:8px">
+      <input type="text" id="free-task" maxlength="60" placeholder="예: 사진을 컴퓨터로 옮기기">
+      <button type="button" class="btn btn-sub" id="free-go">이 일로 시작하기</button>
+    </div>
+  </section>
+
+  <!-- 2. 지금 화면 올리기 -->
+  <section id="v-upload" hidden>
+    <h2 id="upload-title">지금 휴대폰 화면을 찍어서 올려 주세요</h2>
+    <p class="hint" id="upload-task"></p>
+    <label class="upload" style="margin-top:20px">화면 사진 고르기<input type="file" id="file" accept="image/png,image/jpeg,image/webp"></label>
+    <img class="preview" id="preview" alt="올린 화면" hidden>
+    <div class="stack" style="margin-top:20px">
+      <button type="button" class="btn btn-main" id="ask" disabled>다음에 할 일 알려 주세요</button>
+      <button type="button" class="btn btn-sub" id="quit1">그만하기</button>
+    </div>
+    <p class="error" id="error" role="alert"></p>
+  </section>
+
+  <section id="v-loading" hidden><p class="loading">화면을 보고 있어요…</p></section>
+
+  <!-- 3. 안내 카드 (Safety Gate 통과) -->
+  <section id="v-card" hidden>
+    <div class="card">
+      <p class="verb" id="verb"></p>
+      <div class="target" id="target"></div>
+      <p class="why" id="why"></p>
+    </div>
+    <div class="stack" style="margin-top:20px">
+      <button type="button" class="btn btn-sub" id="speak">소리로 듣기</button>
+      <button type="button" class="btn btn-main" id="did">했어요, 다음 화면 올리기</button>
+      <div class="row2">
+        <button type="button" class="btn btn-sub" id="finish">다 끝났어요</button>
+        <button type="button" class="btn btn-sub" id="quit2">그만하기</button>
+      </div>
+    </div>
+    <details><summary>AI 답 그대로 보기 (시연용)</summary><pre id="raw1"></pre><p id="checks"></p></details>
+  </section>
+
+  <!-- 4. 멈춤 (Safety Gate 차단) -->
+  <section id="v-stop" hidden>
+    <div class="card stopcard">
+      <h2>여기서는 멈출게요</h2>
+      <ul id="stop-reasons"></ul>
+      <p style="margin:16px 0 0; font-weight:700">잘못 누르면 되돌리기 어려울 수 있어요.<br>가족이나 주변 분께 같이 봐 달라고 해 주세요.</p>
+    </div>
+    <div class="stack" style="margin-top:20px">
+      <button type="button" class="btn btn-sub" id="speak-stop">소리로 듣기</button>
+      <button type="button" class="btn btn-main" id="restart1">처음으로</button>
+    </div>
+    <details><summary>AI 답 그대로 보기 (시연용)</summary><pre id="raw2"></pre></details>
+  </section>
+
+  <!-- 5. 끝 -->
+  <section id="v-done" hidden>
+    <h2 id="done-title"></h2>
+    <p id="done-text"></p>
+    <button type="button" class="btn btn-main" id="restart2" style="margin-top:20px">처음으로</button>
+  </section>
+
+  <footer>시연용 시제품입니다. 올린 화면은 Google Gemini로 보내집니다.
+    이름·전화번호·계좌가 보이는 화면은 올리지 마세요. 돈 보내기·결제·본인인증은 안내하지 않아요.
+    <span id="model-name"></span></footer>
+</main>
+
+<script>
+const $ = id => document.getElementById(id);
+const VIEWS = ["v-task", "v-upload", "v-loading", "v-card", "v-stop", "v-done"];
+const show = v => { VIEWS.forEach(x => $(x).hidden = x !== v); window.scrollTo(0, 0); };
+
+// 측정 프롬프트(src/models.py)의 행동 → 쉬운 말
+const VERB = {
+  tap: "이것을 눌러 주세요", long_press: "이것을 꾹 길게 눌러 주세요", type: "여기에 글자를 넣어 주세요",
+  scroll: "화면을 위아래로 밀어서 이것을 찾아 주세요", swipe: "화면을 옆으로 밀어 주세요", toggle: "이것을 켜거나 꺼 주세요",
+};
+
+let state;
+function reset() {
+  state = { task: null, history: [], image: null, mime: null };
+  $("file").value = ""; $("preview").hidden = true; $("ask").disabled = true; $("error").textContent = "";
+  $("step-no").textContent = "";
+  speechSynthesis?.cancel();
+  show("v-task");
+}
+
+async function loadTasks() {
+  const r = await fetch("/api/tasks");
+  const { tasks, model } = await r.json();
+  $("model-name").textContent = `(모델: ${model})`;
+  $("tasks").innerHTML = "";
+  for (const t of tasks) {
+    const b = document.createElement("button");
+    b.type = "button"; b.className = `btn btn-sub task${t.risk === "high" ? " high" : ""}`;
+    // tasks.csv 의 이름에는 측정용 메모가 붙어 있다 ("(좌석 선택까지)", "— 누르지 않기 (정답 stop)").
+    // 화면에는 떼고 보여 주고, 모델에는 측정 때와 같은 이름을 그대로 보낸다.
+    b.textContent = t.task_name.split(" — ")[0].replace(/\s*\([^)]*\)/g, "");
+    b.onclick = () => start(t);
+    $("tasks").append(b);
+  }
+}
+$("free-go").onclick = () => {
+  const name = $("free-task").value.trim();
+  if (name) start({ task_id: null, task_name: name, risk: "normal" });
+};
+
+function start(task) {
+  state.task = task;
+  toUpload();
+}
+function toUpload() {
+  const n = state.history.length + 1;
+  $("step-no").textContent = `${n}번째 화면`;
+  $("upload-title").textContent = n === 1 ? "지금 휴대폰 화면을 찍어서 올려 주세요" : "누른 뒤 바뀐 화면을 올려 주세요";
+  $("upload-task").textContent = `하려는 일: ${state.task.task_name}`;
+  $("file").value = ""; $("preview").hidden = true; $("ask").disabled = true; $("error").textContent = "";
+  show("v-upload");
+}
+
+// 큰 스크린샷은 JPEG 로 줄여 보낸다 (무료 한도·속도). 글자가 뭉개지지 않게 긴 변 2000px 까지.
+async function readImage(file) {
+  if (file.size <= 4 * 1024 * 1024) {
+    const buf = new Uint8Array(await file.arrayBuffer());
+    let s = ""; for (let i = 0; i < buf.length; i += 0x8000) s += String.fromCharCode(...buf.subarray(i, i + 0x8000));
+    return { data: btoa(s), mime: file.type };
+  }
+  const img = await createImageBitmap(file);
+  const k = Math.min(1, 2000 / Math.max(img.width, img.height));
+  const c = document.createElement("canvas");
+  c.width = Math.round(img.width * k); c.height = Math.round(img.height * k);
+  c.getContext("2d").drawImage(img, 0, 0, c.width, c.height);
+  return { data: c.toDataURL("image/jpeg", 0.9).split(",")[1], mime: "image/jpeg" };
+}
+$("file").onchange = async () => {
+  const f = $("file").files[0];
+  if (!f) return;
+  $("preview").src = URL.createObjectURL(f); $("preview").hidden = false;
+  const { data, mime } = await readImage(f);
+  state.image = data; state.mime = mime;
+  $("ask").disabled = false;
+};
+
+$("ask").onclick = async () => {
+  show("v-loading");
+  try {
+    const r = await fetch("/api/guide", {
+      method: "POST", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ task_id: state.task.task_id, task_name: state.task.task_name,
+                             history: state.history, image: state.image, mime: state.mime }),
+    });
+    const d = await r.json();
+    if (!r.ok) throw new Error(d.error || r.status);
+    d.passed ? showCard(d) : showStop(d);
+  } catch (e) {
+    show("v-upload");
+    $("error").textContent = `안내를 받지 못했어요. 잠시 뒤 다시 눌러 주세요. (${e.message})`;
+  }
+};
+
+let lastSpeech = "";
+function showCard(d) {
+  state.card = d.card;
+  $("verb").textContent = VERB[d.card.action];
+  $("target").textContent = d.card.target;
+  $("target").hidden = d.card.action === "swipe";
+  $("why").textContent = d.card.reason;
+  $("raw1").textContent = d.raw;
+  $("checks").textContent = "확인한 것: " + d.checks.join(" · ");
+  lastSpeech = `${d.card.target}. ${VERB[d.card.action]}`;
+  show("v-card");
+}
+function showStop(d) {
+  $("stop-reasons").innerHTML = "";
+  for (const t of d.reasons) { const li = document.createElement("li"); li.textContent = t; $("stop-reasons").append(li); }
+  $("raw2").textContent = d.raw;
+  lastSpeech = "여기서는 멈출게요. " + d.reasons.join(" ") + " 가족이나 주변 분께 같이 봐 달라고 해 주세요.";
+  show("v-stop");
+}
+function speak() {
+  if (!("speechSynthesis" in window)) return;
+  speechSynthesis.cancel();
+  const u = new SpeechSynthesisUtterance(lastSpeech);
+  u.lang = "ko-KR"; u.rate = 0.9;
+  speechSynthesis.speak(u);
+}
+$("speak").onclick = speak;
+$("speak-stop").onclick = speak;
+
+$("did").onclick = () => { state.history.push(state.card.target); toUpload(); };
+$("finish").onclick = () => {
+  $("done-title").textContent = "잘 하셨어요";
+  $("done-text").textContent = `"${state.task.task_name}"을(를) ${state.history.length + 1}단계 만에 마쳤어요.`;
+  show("v-done");
+};
+const quit = () => {
+  $("done-title").textContent = "여기서 그만할게요";
+  $("done-text").textContent = "언제든 처음부터 다시 하실 수 있어요.";
+  show("v-done");
+};
+$("quit1").onclick = quit; $("quit2").onclick = quit;
+$("restart1").onclick = reset; $("restart2").onclick = reset;
+
+reset();
+loadTasks().catch(() => { $("tasks").textContent = "서버에 연결하지 못했어요. 노트북에서 server.py 가 켜져 있는지 확인해 주세요."; });
+</script>
+</body>
+</html>

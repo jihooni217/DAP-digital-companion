@@ -1,0 +1,6 @@
+{
+  "_note": "min_task_accuracy 와 task_accuracy 는 3차시 측정 결과로 채운다. 측정 전에는 null / 빈 값으로 둔다.",
+  "min_task_accuracy": null,
+  "task_accuracy": {},
+  "risk_words": ["송금", "이체", "결제", "구매", "주문", "인증", "비밀번호", "계좌", "주민", "카드번호", "보안카드", "OTP", "대출"]
+}
