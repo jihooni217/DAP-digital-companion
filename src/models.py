@@ -110,7 +110,9 @@ class GeminiAdapter(ModelAdapter):
                 {"type": "image", "mime_type": mime,
                  "data": base64.b64encode(image_path.read_bytes()).decode("ascii")},
             ],
-            # 스크린샷을 Google 쪽에 보관하지 않게 한다
+            # 대화 상태를 Google 쪽에 저장하지 않게 한다. 데이터를 전혀 보관하지 않는다는 뜻은 아니다:
+            # 무료(Unpaid) 서비스는 보낸 내용을 서비스 개선에 쓰고 사람이 읽을 수도 있으며,
+            # 개인정보를 보내지 말라고 약관에 적혀 있다 (11/7 확인). 가린 화면만 보낸다.
             "store": False,
         }
         req = urllib.request.Request(

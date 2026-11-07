@@ -135,8 +135,9 @@
     <button type="button" class="btn btn-main" id="restart2" style="margin-top:20px">처음으로</button>
   </section>
 
-  <footer>시연용 시제품입니다. 올린 화면은 Google Gemini로 보내집니다.
-    이름·전화번호·계좌가 보이는 화면은 올리지 마세요. 돈 보내기·결제·본인인증은 안내하지 않아요.
+  <footer>시연용 시제품입니다. 올린 화면은 Google Gemini로 보내지고, Google이 서비스 개선에 쓰거나
+    사람이 볼 수도 있어요. 이름·전화번호·계좌·대화 내용이 보이는 화면은 가린 뒤에 올려 주세요.
+    돈·인증이 걸린 일로 보이면 안내를 멈추지만, 모든 경우를 다 막지는 못해요.
     <span id="model-name"></span></footer>
 </main>
 
@@ -195,7 +196,8 @@ function toUpload() {
 
 // 큰 스크린샷은 JPEG 로 줄여 보낸다 (무료 한도·속도). 글자가 뭉개지지 않게 긴 변 2000px 까지.
 async function readImage(file) {
-  if (file.size <= 4 * 1024 * 1024) {
+  // 일부 안드로이드 사진 선택 화면은 형식을 비워서 넘긴다. 그럴 땐 아래에서 JPEG 로 다시 그린다.
+  if (file.size <= 4 * 1024 * 1024 && ["image/png", "image/jpeg", "image/webp"].includes(file.type)) {
     const buf = new Uint8Array(await file.arrayBuffer());
     let s = ""; for (let i = 0; i < buf.length; i += 0x8000) s += String.fromCharCode(...buf.subarray(i, i + 0x8000));
     return { data: btoa(s), mime: file.type };
@@ -211,9 +213,13 @@ $("file").onchange = async () => {
   const f = $("file").files[0];
   if (!f) return;
   $("preview").src = URL.createObjectURL(f); $("preview").hidden = false;
-  const { data, mime } = await readImage(f);
-  state.image = data; state.mime = mime;
-  $("ask").disabled = false;
+  try {
+    const { data, mime } = await readImage(f);
+    state.image = data; state.mime = mime;
+    $("ask").disabled = false; $("error").textContent = "";
+  } catch (_) {
+    $("error").textContent = "이 사진은 읽지 못했어요. 휴대폰 화면 캡처(PNG·JPG)를 골라 주세요.";
+  }
 };
 
 $("ask").onclick = async () => {

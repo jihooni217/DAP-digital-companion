@@ -8,8 +8,9 @@
 가족 확인(4차시) 기록 화면: http://127.0.0.1:8000/record → results/family_check/records.csv 에 한 줄씩 쌓는다.
 
 API 키를 웹 페이지에 넣지 않으려고 서버를 둔다. 키는 이 서버만 환경변수로 읽는다.
-모델 호출은 src/models.py 를 그대로 쓴다. 측정과 같은 프롬프트를 써야 측정 결과가 시제품에 적용된다.
-올린 화면은 모델에 보낸 뒤 바로 지운다. 저장하지 않는다.
+모델 호출은 src/models.py 를 그대로 쓴다 (측정과 같은 프롬프트).
+올린 화면은 이 노트북에서는 모델에 보낸 뒤 바로 지운다. 하지만 무료 Gemini 는 보낸 내용을
+서비스 개선에 쓰고 사람이 읽을 수도 있다 (약관). 그래서 개인정보를 가린 화면만 보낸다.
 """
 
 from __future__ import annotations
@@ -96,8 +97,11 @@ class Handler(BaseHTTPRequestHandler):
         try:
             req = json.loads(self.rfile.read(length))
             suffix = SUFFIX[req["mime"]]
-            image = base64.b64decode(req["image"])
-        except (ValueError, KeyError):
+            # 깨진 데이터를 Gemini 로 보내 무료 한도를 쓰지 않게 엄격히 읽는다 (11/7 점검)
+            image = base64.b64decode(req["image"], validate=True)
+            if not image:
+                raise ValueError
+        except (ValueError, KeyError, TypeError):
             return self._json(400, {"error": "PNG·JPG 화면을 올려 주세요"})
 
         task_id = req.get("task_id") or None
@@ -118,7 +122,7 @@ class Handler(BaseHTTPRequestHandler):
 
         if not resp.ok:
             return self._json(502, {"error": f"AI 호출 실패: {resp.error}"})
-        d = gate.decide(resp.text, task_id, risk)
+        d = gate.decide(resp.text, task_id, risk, task_name)
         p = d.parsed
         self._json(200, {
             "model": resp.model, "raw": resp.text, "passed": d.passed,
