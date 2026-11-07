@@ -10,6 +10,7 @@ API 키는 환경변수로만 읽는다. 코드에 적지 않는다.
 from __future__ import annotations
 
 import base64
+import hashlib
 import json
 import os
 import time
@@ -174,6 +175,7 @@ class SpeechAdapter:
     휴대폰 기본 음성이 기계 같다는 의견이 있어 붙였다. 실패하면 서버가 None 을 돌려주고,
     화면(index.html)이 휴대폰 기본 음성으로 대신 읽는다.
     무료 티어라 보낸 글은 서비스 개선에 쓰일 수 있다 (요금 페이지 "Used to improve our products: Yes").
+    무료 한도는 하루 10회·분당 3회다 (AI Studio, 11/8 확인. Flash-Lite TTS 도 같다). 한국 시간 오후 5시에 다시 찬다.
     """
 
     ENDPOINT = GeminiAdapter.ENDPOINT
@@ -189,6 +191,11 @@ class SpeechAdapter:
     # 기다리는 사람이 있으니 길게 재시도하지 않는다. 503 은 잠깐 뒤 한 번만 다시 한다 (11/7 시험에서 한 번 났다).
     TIMEOUT = 60
     KEY_ENVS = ("TTS_API_KEY", "MODEL_B_API_KEY")   # 따로 없으면 모델 B 키를 같이 쓴다
+
+    def file_name(self, text: str, voice: str) -> str:
+        """만든 소리를 저장할 파일 이름. 모델·말투가 바뀌면 이름도 바뀌어 옛 소리를 쓰지 않는다."""
+        h = hashlib.sha256(f"{self.MODEL_ID}|{self.STYLE}|{voice}|{text}".encode("utf-8")).hexdigest()
+        return f"{voice}_{h[:16]}.wav"
 
     def call(self, text: str, voice: str) -> tuple[bytes | None, str | None]:
         """(wav 바이트, 오류) 를 돌려준다. 예외는 밖으로 던지지 않는다."""

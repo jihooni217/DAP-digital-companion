@@ -63,11 +63,33 @@ def load_tasks() -> list[dict]:
 
 
 SPEECH = models.SpeechAdapter()
-# 같은 글·목소리는 다시 만들지 않는다 (다시 듣기, 멈춤 안내처럼 늘 같은 문장). 서버를 끄면 사라진다.
-SPEECH_CACHE: dict[tuple[str, str], bytes] = {}
-SPEECH_LOCK = threading.Lock()
-SPEECH_CACHE_MAX = 200
 SPEECH_TEXT_MAX = 300
+# 음성 모델은 무료로 하루 10회·분당 3회뿐이다 (AI Studio, 11/8 확인). 그래서 만든 소리는 파일로 남겨 다시 쓴다.
+# - voices/       늘 같은 문장(미리 듣기, 멈춤 안내)을 미리 만들어 둔 것. 저장소에 넣는다 (make_voices.py)
+# - voice_cache/  안내 카드처럼 그때그때 만든 것. 화면의 버튼 이름이 들어가므로 저장소에 넣지 않는다
+VOICE_DIRS = (HERE / "voices", HERE / "voice_cache")
+# 화면(index.html)이 그대로 읽는 고정 문장. make_voices.py 가 이것을 미리 만든다
+PHRASES = {
+    "preview": "이 목소리로 읽어 드릴게요.",
+    # 멈춘 이유는 화면에 보인다. 소리는 늘 같은 문장으로 읽어서 한도를 쓰지 않는다 (11/8)
+    "stop": "여기서는 멈출게요. 잘못 누르면 되돌리기 어려울 수 있어요. 가족이나 주변 분께 같이 봐 달라고 해 주세요.",
+}
+
+
+def find_voice(text: str, voice: str) -> bytes | None:
+    name = SPEECH.file_name(text, voice)
+    for d in VOICE_DIRS:
+        if (d / name).exists():
+            return (d / name).read_bytes()
+    return None
+
+
+def keep_voice(text: str, voice: str, audio: bytes, folder: Path = VOICE_DIRS[1]) -> None:
+    folder.mkdir(parents=True, exist_ok=True)
+    final = folder / SPEECH.file_name(text, voice)
+    tmp = final.with_suffix(f".{threading.get_ident()}.part")
+    tmp.write_bytes(audio)
+    os.replace(tmp, final)   # 다 쓴 뒤에 이름을 바꿔서, 반쯤 쓴 파일을 읽는 일이 없게 한다
 
 
 class Handler(BaseHTTPRequestHandler):
@@ -92,7 +114,7 @@ class Handler(BaseHTTPRequestHandler):
         elif self.path == "/api/tasks":
             voices = [{"id": k, "label": v} for k, v in SPEECH.VOICES.items()]
             self._json(200, {"tasks": load_tasks(), "model": self.adapter.name,
-                             "voices": voices, "default_voice": SPEECH.DEFAULT_VOICE})
+                             "voices": voices, "default_voice": SPEECH.DEFAULT_VOICE, "phrases": PHRASES})
         elif self.path == "/api/records":
             self._json(200, {"records": load_records()})
         else:
@@ -158,18 +180,13 @@ class Handler(BaseHTTPRequestHandler):
         if not text or len(text) > SPEECH_TEXT_MAX or voice not in SPEECH.VOICES:
             return self._json(400, {"error": "읽을 글이나 목소리가 잘못됐습니다"})
 
-        key = (voice, text)
-        with SPEECH_LOCK:
-            audio = SPEECH_CACHE.get(key)
+        audio = find_voice(text, voice)
         if audio is None:
             audio, err = SPEECH.call(text, voice)
             if audio is None:
                 sys.stderr.write(f"  목소리 만들기 실패 ({voice}): {err}\n")   # 한도(429)인지 일시 오류(503)인지 보려고
                 return self._json(502, {"error": f"목소리 만들기 실패: {err}"})
-            with SPEECH_LOCK:
-                if len(SPEECH_CACHE) >= SPEECH_CACHE_MAX:
-                    SPEECH_CACHE.pop(next(iter(SPEECH_CACHE)))   # 가장 먼저 넣은 것부터 버린다
-                SPEECH_CACHE[key] = audio
+            keep_voice(text, voice, audio)
         self._send(200, audio, "audio/wav")
 
     def _save_record(self) -> None:
