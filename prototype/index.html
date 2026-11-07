@@ -40,6 +40,9 @@
   .btn:disabled { opacity:.45; cursor:default; }
   .task { justify-content:flex-start; text-align:left; font-weight:700; }
   .task.high::after { content:"멈춤 안내"; margin-left:auto; padding-left:12px; font-size:16px; color:var(--stop); font-weight:700; }
+  .voice { justify-content:flex-start; font-weight:700; }
+  .voice[aria-pressed="true"] { background:var(--pick); border-color:var(--ink); }
+  .voice[aria-pressed="true"]::after { content:"고름"; margin-left:auto; padding-left:12px; font-size:16px; }
   input[type=text] { width:100%; min-height:60px; padding:12px 16px; font:inherit; border:2px solid var(--line);
                      border-radius:12px; background:var(--field); color:var(--ink); }
 
@@ -79,6 +82,10 @@
       <input type="text" id="free-task" maxlength="60" placeholder="예: 사진을 컴퓨터로 옮기기">
       <button type="button" class="btn btn-sub" id="free-go">이 일로 시작하기</button>
     </div>
+    <h2 style="margin-top:40px">읽어 주는 목소리</h2>
+    <p class="hint" style="margin:-8px 0 12px">누르면 그 목소리로 들어 볼 수 있어요</p>
+    <div class="stack" id="voices"></div>
+    <p class="hint speak-note"></p>
   </section>
 
   <!-- 2. 지금 화면 올리기 -->
@@ -111,6 +118,7 @@
         <button type="button" class="btn btn-sub" id="quit2">그만하기</button>
       </div>
     </div>
+    <p class="hint speak-note"></p>
     <details><summary>AI 답 그대로 보기 (시연용)</summary><pre id="raw1"></pre><p id="checks"></p></details>
   </section>
 
@@ -125,6 +133,7 @@
       <button type="button" class="btn btn-sub" id="speak-stop">소리로 듣기</button>
       <button type="button" class="btn btn-main" id="restart1">처음으로</button>
     </div>
+    <p class="hint speak-note"></p>
     <details><summary>AI 답 그대로 보기 (시연용)</summary><pre id="raw2"></pre></details>
   </section>
 
@@ -137,6 +146,7 @@
 
   <footer>시연용 시제품입니다. 올린 화면은 Google Gemini로 보내지고, Google이 서비스 개선에 쓰거나
     사람이 볼 수도 있어요. 이름·전화번호·계좌·대화 내용이 보이는 화면은 가린 뒤에 올려 주세요.
+    「소리로 듣기」를 누르면 안내 문장도 Google로 보내 목소리를 만들어요.
     돈·인증이 걸린 일로 보이면 안내를 멈추지만, 모든 경우를 다 막지는 못해요.
     <span id="model-name"></span></footer>
 </main>
@@ -144,7 +154,7 @@
 <script>
 const $ = id => document.getElementById(id);
 const VIEWS = ["v-task", "v-upload", "v-loading", "v-card", "v-stop", "v-done"];
-const show = v => { VIEWS.forEach(x => $(x).hidden = x !== v); window.scrollTo(0, 0); };
+const show = v => { stopSpeaking(); VIEWS.forEach(x => $(x).hidden = x !== v); window.scrollTo(0, 0); };
 
 // 측정 프롬프트(src/models.py)의 행동 → 쉬운 말
 const VERB = {
@@ -157,14 +167,14 @@ function reset() {
   state = { task: null, history: [], image: null, mime: null };
   $("file").value = ""; $("preview").hidden = true; $("ask").disabled = true; $("error").textContent = "";
   $("step-no").textContent = "";
-  speechSynthesis?.cancel();
   show("v-task");
 }
 
 async function loadTasks() {
   const r = await fetch("/api/tasks");
-  const { tasks, model } = await r.json();
+  const { tasks, model, voices, default_voice } = await r.json();
   $("model-name").textContent = `(모델: ${model})`;
+  renderVoices(voices || [], default_voice);
   $("tasks").innerHTML = "";
   for (const t of tasks) {
     const b = document.createElement("button");
@@ -258,15 +268,80 @@ function showStop(d) {
   lastSpeech = "여기서는 멈출게요. " + d.reasons.join(" ") + " 가족이나 주변 분께 같이 봐 달라고 해 주세요.";
   show("v-stop");
 }
-function speak() {
-  if (!("speechSynthesis" in window)) return;
-  speechSynthesis.cancel();
-  const u = new SpeechSynthesisUtterance(lastSpeech);
+// ── 소리로 듣기 ──
+// 휴대폰 기본 음성이 기계 같다는 의견(11/7)으로 Gemini 음성(/api/speak)을 쓴다.
+// 만들지 못하면(한도·연결 문제) 휴대폰 기본 음성으로 대신 읽어서, 소리가 아예 안 나는 일은 없게 한다.
+const VOICE_KEY = "hangeoreum_voice";
+const player = new Audio();
+const audioCache = new Map();   // "목소리|글" → 받은 소리. 다시 듣기는 바로 튼다
+let voice = null;
+let speakSeq = 0;               // 기다리는 사이 다른 화면으로 가면 늦게 온 소리는 틀지 않는다
+
+function renderVoices(list, def) {
+  let saved = null;
+  try { saved = localStorage.getItem(VOICE_KEY); } catch (_) {}
+  voice = list.some(v => v.id === saved) ? saved : def;
+  $("voices").innerHTML = "";
+  for (const v of list) {
+    const b = document.createElement("button");
+    b.type = "button"; b.className = "btn btn-sub voice"; b.textContent = v.label; b.dataset.id = v.id;
+    b.onclick = () => {
+      voice = v.id;
+      try { localStorage.setItem(VOICE_KEY, v.id); } catch (_) {}
+      markVoices();
+      say("이 목소리로 읽어 드릴게요.", b);
+    };
+    $("voices").append(b);
+  }
+  markVoices();
+}
+function markVoices() {
+  document.querySelectorAll(".voice").forEach(b => b.setAttribute("aria-pressed", b.dataset.id === voice));
+}
+function setNote(msg) { document.querySelectorAll(".speak-note").forEach(p => p.textContent = msg); }
+function stopSpeaking() {
+  speakSeq++;
+  player.pause();
+  try { speechSynthesis.cancel(); } catch (_) {}
+}
+function phoneVoice(text) {
+  if (!("speechSynthesis" in window)) return false;
+  const u = new SpeechSynthesisUtterance(text);
   u.lang = "ko-KR"; u.rate = 0.9;
   speechSynthesis.speak(u);
+  return true;
 }
-$("speak").onclick = speak;
-$("speak-stop").onclick = speak;
+async function say(text, btn) {
+  stopSpeaking();
+  const seq = speakSeq;
+  setNote("");
+  const key = `${voice}|${text}`;
+  let url = audioCache.get(key);
+  if (!url && voice) {
+    const label = btn.textContent;
+    btn.disabled = true; btn.textContent = "목소리 준비 중…";
+    try {
+      const r = await fetch("/api/speak", {
+        method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ text, voice }),
+      });
+      if (!r.ok) throw new Error(r.status);
+      url = URL.createObjectURL(await r.blob());
+      audioCache.set(key, url);
+    } catch (_) { url = null; }
+    btn.disabled = false; btn.textContent = label;
+  }
+  if (seq !== speakSeq) return;
+  if (url) {
+    player.src = url;
+    try { await player.play(); return; } catch (_) {
+      if (seq !== speakSeq) return;   // 다른 화면으로 가서 멈춘 것이면 휴대폰 목소리로 바꿔 읽지 않는다
+    }
+  }
+  setNote(phoneVoice(text) ? "지금은 휴대폰 기본 목소리로 읽어요." : "이 휴대폰에서는 소리로 읽을 수 없어요.");
+}
+$("speak").onclick = () => say(lastSpeech, $("speak"));
+$("speak-stop").onclick = () => say(lastSpeech, $("speak-stop"));
 
 $("did").onclick = () => { state.history.push(state.card.target); toUpload(); };
 $("finish").onclick = () => {

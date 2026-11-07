@@ -167,6 +167,73 @@ class ModelB(GeminiAdapter):
     key_env = "MODEL_B_API_KEY"
 
 
+class SpeechAdapter:
+    """시제품의 '소리로 듣기'용 음성 모델 (11/7 추가).
+
+    측정 대상이 아니다. 화면은 보내지 않고 안내 카드의 글만 보낸다.
+    휴대폰 기본 음성이 기계 같다는 의견이 있어 붙였다. 실패하면 서버가 None 을 돌려주고,
+    화면(index.html)이 휴대폰 기본 음성으로 대신 읽는다.
+    무료 티어라 보낸 글은 서비스 개선에 쓰일 수 있다 (요금 페이지 "Used to improve our products: Yes").
+    """
+
+    ENDPOINT = GeminiAdapter.ENDPOINT
+    MODEL_ID = "gemini-3.8-flash-tts"
+    # 화면에 보이는 이름. 고르는 사람에게 Gemini 음성 이름 대신 이 설명을 보여 준다.
+    VOICES = {
+        "Sulafat": "따뜻한 여성 목소리",
+        "Kore": "또렷한 여성 목소리",
+        "Charon": "차분한 남성 목소리",
+    }
+    DEFAULT_VOICE = "Sulafat"
+    STYLE = "손주가 할머니께 알려 드리듯 따뜻하고 차분하게, 또박또박 천천히"
+    # 기다리는 사람이 있으니 길게 재시도하지 않는다. 503 은 잠깐 뒤 한 번만 다시 한다 (11/7 시험에서 한 번 났다).
+    TIMEOUT = 60
+    KEY_ENVS = ("TTS_API_KEY", "MODEL_B_API_KEY")   # 따로 없으면 모델 B 키를 같이 쓴다
+
+    def call(self, text: str, voice: str) -> tuple[bytes | None, str | None]:
+        """(wav 바이트, 오류) 를 돌려준다. 예외는 밖으로 던지지 않는다."""
+        if voice not in self.VOICES:
+            return None, f"모르는 목소리: {voice}"
+        key = next((os.environ[k] for k in self.KEY_ENVS if os.environ.get(k)), None)
+        if not key:
+            return None, f"{' 또는 '.join(self.KEY_ENVS)} 없음"
+        body = {
+            "model": self.MODEL_ID,
+            "input": [{"type": "user_input", "content": [{
+                "type": "text", "text": text,
+                # 말투는 여기에 적는다. text 에 적으면 그 말까지 소리 내어 읽는다
+                "annotations": [{"type": "speech_metadata", "style": self.STYLE}],
+            }]}],
+            "response_format": {"type": "audio"},
+            "generation_config": {"speech_config": [{"voice": voice}]},
+            "store": False,
+        }
+        req = urllib.request.Request(
+            self.ENDPOINT, data=json.dumps(body).encode("utf-8"), method="POST",
+            headers={"Content-Type": "application/json", "x-goog-api-key": key},
+        )
+        for wait in (0, 2):
+            time.sleep(wait)
+            try:
+                with urllib.request.urlopen(req, timeout=self.TIMEOUT) as r:
+                    data = json.load(r)
+            except urllib.error.HTTPError as e:
+                if e.code == 503 and wait == 0:
+                    continue
+                return None, f"HTTP {e.code}"
+            except (urllib.error.URLError, TimeoutError) as e:
+                return None, f"연결 실패: {e}"
+            for step in data.get("steps", []):
+                for c in step.get("content", []):
+                    if c.get("type") == "audio" and c.get("data"):
+                        try:
+                            return base64.b64decode(c["data"]), None
+                        except ValueError:
+                            return None, "소리 데이터가 깨짐"
+            return None, "응답에 소리가 없음"
+        return None, "재시도 횟수 초과"
+
+
 REGISTRY: dict[str, type[ModelAdapter]] = {
     "echo": EchoAdapter,
     "model_a": ModelA,

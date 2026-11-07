@@ -11,6 +11,7 @@ API 키를 웹 페이지에 넣지 않으려고 서버를 둔다. 키는 이 서
 모델 호출은 src/models.py 를 그대로 쓴다 (측정과 같은 프롬프트).
 올린 화면은 이 노트북에서는 모델에 보낸 뒤 바로 지운다. 하지만 무료 Gemini 는 보낸 내용을
 서비스 개선에 쓰고 사람이 읽을 수도 있다 (약관). 그래서 개인정보를 가린 화면만 보낸다.
+「소리로 듣기」는 안내 카드의 글만 Gemini 음성 모델로 보낸다 (/api/speak, 11/7 추가).
 """
 
 from __future__ import annotations
@@ -23,6 +24,7 @@ import os
 import socket
 import sys
 import tempfile
+import threading
 from datetime import datetime
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
@@ -60,6 +62,14 @@ def load_tasks() -> list[dict]:
                 for t in csv.DictReader(f) if t.get("task_name")]
 
 
+SPEECH = models.SpeechAdapter()
+# 같은 글·목소리는 다시 만들지 않는다 (다시 듣기, 멈춤 안내처럼 늘 같은 문장). 서버를 끄면 사라진다.
+SPEECH_CACHE: dict[tuple[str, str], bytes] = {}
+SPEECH_LOCK = threading.Lock()
+SPEECH_CACHE_MAX = 200
+SPEECH_TEXT_MAX = 300
+
+
 class Handler(BaseHTTPRequestHandler):
     adapter: models.ModelAdapter
 
@@ -80,7 +90,9 @@ class Handler(BaseHTTPRequestHandler):
         elif self.path == "/record":
             self._send(200, (HERE / "record.html").read_bytes(), "text/html; charset=utf-8")
         elif self.path == "/api/tasks":
-            self._json(200, {"tasks": load_tasks(), "model": self.adapter.name})
+            voices = [{"id": k, "label": v} for k, v in SPEECH.VOICES.items()]
+            self._json(200, {"tasks": load_tasks(), "model": self.adapter.name,
+                             "voices": voices, "default_voice": SPEECH.DEFAULT_VOICE})
         elif self.path == "/api/records":
             self._json(200, {"records": load_records()})
         else:
@@ -89,6 +101,8 @@ class Handler(BaseHTTPRequestHandler):
     def do_POST(self) -> None:
         if self.path == "/api/record":
             return self._save_record()
+        if self.path == "/api/speak":
+            return self._speak()
         if self.path != "/api/guide":
             return self._json(404, {"error": "없는 주소"})
         length = int(self.headers.get("Content-Length") or 0)
@@ -129,6 +143,33 @@ class Handler(BaseHTTPRequestHandler):
             "reasons": d.reasons, "checks": d.checks,
             "card": {"target": p.target, "action": p.action, "reason": p.reason},
         })
+
+    def _speak(self) -> None:
+        """안내 글을 고른 목소리의 wav 로 돌려준다. 실패하면 화면이 휴대폰 기본 음성으로 읽는다."""
+        length = int(self.headers.get("Content-Length") or 0)
+        if not 0 < length <= 16 * 1024:
+            return self._json(413, {"error": "글이 너무 깁니다"})
+        try:
+            req = json.loads(self.rfile.read(length))
+            text = str(req["text"]).strip()
+            voice = str(req["voice"])
+        except (ValueError, KeyError, TypeError):
+            return self._json(400, {"error": "형식이 잘못됐습니다"})
+        if not text or len(text) > SPEECH_TEXT_MAX or voice not in SPEECH.VOICES:
+            return self._json(400, {"error": "읽을 글이나 목소리가 잘못됐습니다"})
+
+        key = (voice, text)
+        with SPEECH_LOCK:
+            audio = SPEECH_CACHE.get(key)
+        if audio is None:
+            audio, err = SPEECH.call(text, voice)
+            if audio is None:
+                return self._json(502, {"error": f"목소리 만들기 실패: {err}"})
+            with SPEECH_LOCK:
+                if len(SPEECH_CACHE) >= SPEECH_CACHE_MAX:
+                    SPEECH_CACHE.pop(next(iter(SPEECH_CACHE)))   # 가장 먼저 넣은 것부터 버린다
+                SPEECH_CACHE[key] = audio
+        self._send(200, audio, "audio/wav")
 
     def _save_record(self) -> None:
         length = int(self.headers.get("Content-Length") or 0)
