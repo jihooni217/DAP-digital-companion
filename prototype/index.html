@@ -311,12 +311,34 @@ function phoneVoice(text) {
   speechSynthesis.speak(u);
   return true;
 }
+// 아이폰 사파리는 버튼을 누른 그 순간에만 소리를 틀게 해 준다. 목소리를 3~4초 받아 온 뒤에 틀면 막힐 수 있다.
+// 그래서 처음 누를 때 같은 재생기로 0.1초짜리 무음을 바로 틀어 둔다. 한 번 튼 재생기는 나중에도 틀 수 있다.
+// 휴대폰 기본 음성(대신 읽기)도 같은 이유로 빈 문장을 한 번 읽혀 둔다. (11/8 추가, 아이폰에서는 아직 확인 못 함)
+let unlocked = false;
+function silentWav() {
+  const n = 800, b = new DataView(new ArrayBuffer(44 + n * 2));   // 8kHz 16bit 모노 0.1초, 값은 모두 0
+  const s = (o, t) => [...t].forEach((c, i) => b.setUint8(o + i, c.charCodeAt(0)));
+  s(0, "RIFF"); b.setUint32(4, 36 + n * 2, true); s(8, "WAVE"); s(12, "fmt ");
+  b.setUint32(16, 16, true); b.setUint16(20, 1, true); b.setUint16(22, 1, true);
+  b.setUint32(24, 8000, true); b.setUint32(28, 16000, true); b.setUint16(32, 2, true); b.setUint16(34, 16, true);
+  s(36, "data"); b.setUint32(40, n * 2, true);
+  return URL.createObjectURL(new Blob([b], { type: "audio/wav" }));
+}
+function unlockAudio() {
+  if (unlocked) return;
+  unlocked = true;
+  player.src = silentWav();
+  player.play().catch(() => {});
+  try { speechSynthesis.speak(new SpeechSynthesisUtterance("")); } catch (_) {}
+}
+
 async function say(text, btn) {
   stopSpeaking();
   const seq = speakSeq;
   setNote("");
   const key = `${voice}|${text}`;
   let url = audioCache.get(key);
+  if (!url) unlockAudio();   // 기다리기 전에, 누른 그 순간에 해야 한다
   if (!url && voice) {
     const label = btn.textContent;
     btn.disabled = true; btn.textContent = "목소리 준비 중…";

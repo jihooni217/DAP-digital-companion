@@ -164,6 +164,7 @@ class Handler(BaseHTTPRequestHandler):
         if audio is None:
             audio, err = SPEECH.call(text, voice)
             if audio is None:
+                sys.stderr.write(f"  목소리 만들기 실패 ({voice}): {err}\n")   # 한도(429)인지 일시 오류(503)인지 보려고
                 return self._json(502, {"error": f"목소리 만들기 실패: {err}"})
             with SPEECH_LOCK:
                 if len(SPEECH_CACHE) >= SPEECH_CACHE_MAX:
