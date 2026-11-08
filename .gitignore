@@ -21,6 +21,8 @@ data/survey_responses*.csv
 # 안내 카드를 읽은 소리 (화면의 버튼 이름이 들어감). 미리 만든 고정 문장은 prototype/voices/ 에 올린다
 prototype/voice_cache/
 *.part
+# 지난번 휴대폰 주소 (노트북마다 다름)
+prototype/.last_address
 
 # 4차시 가족 확인 기록 (이름은 없지만 메모에 개인 이야기가 들어갈 수 있음 — 집계만 보고서에 쓴다)
 results/family_check/
