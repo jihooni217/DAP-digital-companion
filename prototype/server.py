@@ -268,6 +268,10 @@ def main() -> None:
 
     local = f"http://127.0.0.1:{args.port}"
     print(f"\n  한 걸음 시제품이 켜졌습니다 (모델: {args.model})")
+    key_env = getattr(Handler.adapter, "key_env", "")
+    if key_env and not os.environ.get(key_env):
+        print(f"\n  ※ API 키({key_env})가 이 컴퓨터에 없어요. 화면은 열리지만 안내를 받을 수 없습니다.")
+        print("    docs/처음_시작하기.md 의 「4. API 키 넣기」를 보고 넣은 뒤, 이 창을 닫고 다시 켜 주세요.")
     print(f"  이 노트북: {local}   기록 화면: {local}/record")
     if args.lan:
         ip = lan_ip()
