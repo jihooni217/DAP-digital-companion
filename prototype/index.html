@@ -17,108 +17,173 @@
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard.min.css">
 <style>
   /*
-    설문(survey/index.html)과 같은 시각 언어를 쓴다: 리넨 바탕 고정, 노랑 강조, 검은 버튼, 큰 글씨.
-    근거는 docs/설문_디자인_근거.md. 팀원 기획서의 원칙(한 번에 한 행동, 쉬운 말, 큰 버튼,
-    다시 듣기·그만하기, 불확실하면 추측하지 않기)을 따른다 (docs/참고_팀원기획서_가져온것.md).
-    글자: 18 보조 · 20 본문 · 24 질문 · 40 안내 대상
+    방향: 길 안내 표지판. 리넨 바탕에 검은 잉크, 신호 노랑 한 가지. 아이콘의 계단이 단계마다 한 칸씩 쌓인다 (11/9).
+    고령자 설계 근거는 그대로 지킨다 (docs/설문_디자인_근거.md): 파랑·초록 강조 없음, 색만으로 뜻을 전하지 않음,
+    본문 20px 이상, 누르는 곳 64px 이상, 모든 버튼은 글자로 표시, 파스텔 배색 없음, 글꼴은 Pretendard 한 가지.
+    팀원 기획서의 원칙(한 번에 한 행동, 쉬운 말, 큰 버튼, 다시 듣기·그만하기)도 그대로다.
+    글자: 16 작은 글 · 18 보조 · 20 본문 · 24 소제목 · 32 화면 제목 · 48 눌러야 할 곳 / 굵기: 400 · 700 · 800
+    간격: 8 · 12 · 16 · 24 · 32 · 48
   */
   :root {
     color-scheme:light only;
     --bg:#faf0e6; --band:#efe2d2; --field:#ffffff; --ink:#111111; --sub:#3f3a35; --line:#7d746b;
-    --pick:#ffd84d; --stop:#b00020; --stop-bg:#fde8ea;
+    --pick:#ffd84d; --stop:#b00020;
     --font:"Pretendard", "Apple SD Gothic Neo", "Malgun Gothic", system-ui, sans-serif;
   }
   * { box-sizing:border-box; }
   html { -webkit-text-size-adjust:100%; }
-  body { margin:0; background:var(--band); color:var(--ink); font:20px/1.6 var(--font); word-break:keep-all; }
-  main { max-width:560px; margin:0 auto; background:var(--bg); min-height:100vh; padding:24px 20px 40px; }
+  body { margin:0; background:var(--band); color:var(--ink); font:400 20px/1.6 var(--font); word-break:keep-all; }
+  main { max-width:560px; margin:0 auto; background:var(--bg); min-height:100vh; min-height:100dvh; padding:20px 20px 48px; }
   [hidden] { display:none !important; }
+  h1, h2, p, ul { margin:0; }
 
-  .top { display:flex; justify-content:space-between; align-items:baseline; margin-bottom:24px; }
-  .brand { font-size:28px; font-weight:800; margin:0; }
-  .step-no { font-size:18px; font-weight:700; color:var(--sub); }
-  h2 { font-size:24px; line-height:1.45; font-weight:800; margin:0 0 16px; }
-  .hint { color:var(--sub); font-size:18px; margin:8px 0 0; }
+  /* 머리: 왼쪽 이름표, 오른쪽 계단(몇 번째 화면인지) */
+  .top { display:flex; justify-content:space-between; align-items:center; gap:12px;
+         padding-bottom:16px; margin-bottom:24px; border-bottom:3px solid var(--ink); }
+  .brand { display:flex; align-items:center; gap:12px; }
+  .mark { width:44px; height:44px; flex:none; }
+  .brand-name { font-size:24px; line-height:1.2; font-weight:800; }
+  .brand-name span { display:block; font-size:16px; font-weight:700; color:var(--sub); }
+  .steps { display:flex; align-items:flex-end; gap:8px; }
+  .stairs { display:flex; align-items:flex-end; gap:2px; height:36px; }
+  .stairs i { width:12px; background:var(--ink); }
+  .stairs i.now { background:var(--pick); box-shadow:inset 0 0 0 2px var(--ink); }
+  .step-no { font-size:18px; line-height:1; font-weight:800; }
 
+  .headline { font-size:32px; line-height:1.3; font-weight:800; margin-bottom:24px; }
+  .eyebrow { font-size:18px; font-weight:700; color:var(--sub); margin-bottom:8px; }
+  .sub-title { font-size:24px; line-height:1.4; font-weight:800; margin-bottom:12px; }
+  .hint { color:var(--sub); font-size:18px; }
+  .sub-title + .hint { margin:-4px 0 12px; }
+  .block { margin-top:32px; padding-top:24px; border-top:3px solid var(--ink); }
+  .after { margin-top:24px; }
+  .speak-note:empty, .error:empty { display:none; }
+  .speak-note { margin-top:12px; font-weight:700; color:var(--ink); }
+
+  /* 버튼: 검정은 화면마다 하나(다음으로 가는 길), 나머지는 흰 칸 */
   .stack { display:grid; gap:12px; }
-  .btn { display:flex; align-items:center; justify-content:center; width:100%; min-height:64px; padding:12px 16px;
-         font:inherit; font-weight:800; border-radius:12px; cursor:pointer; text-align:center; }
-  .btn-main { border:0; background:var(--ink); color:#fff; }
-  .btn-sub { border:2px solid var(--line); background:var(--field); color:var(--ink); }
-  .btn:disabled { opacity:.45; cursor:default; }
-  .task { justify-content:flex-start; text-align:left; font-weight:700; }
-  .task.high::after { content:"멈춤 안내"; margin-left:auto; padding-left:12px; font-size:16px; color:var(--stop); font-weight:700; }
-  .voice { justify-content:flex-start; font-weight:700; }
-  .voice[aria-pressed="true"] { background:var(--pick); border-color:var(--ink); }
-  .voice[aria-pressed="true"]::after { content:"고름"; margin-left:auto; padding-left:12px; font-size:16px; }
-  input[type=text] { width:100%; min-height:60px; padding:12px 16px; font:inherit; border:2px solid var(--line);
-                     border-radius:12px; background:var(--field); color:var(--ink); }
-
-  .upload { display:block; position:relative; border:3px dashed var(--line); border-radius:16px; background:var(--field);
-            padding:32px 16px; text-align:center; font-weight:800; cursor:pointer; }
-  .upload input { position:absolute; inset:0; opacity:0; cursor:pointer; }
-  .preview { display:block; max-width:100%; max-height:360px; margin:16px auto 0; border:2px solid var(--line); border-radius:12px; }
-
-  /* 안내 카드: 할 일 하나만 크게 */
-  .card { border:3px solid var(--ink); border-radius:16px; background:var(--field); padding:24px 20px; }
-  .card .verb { font-size:22px; font-weight:700; margin:0; }
-  .card .target { display:inline-block; margin:12px 0; padding:4px 12px; background:var(--pick); border-radius:8px;
-                  font-size:40px; line-height:1.25; font-weight:800; }
-  .card .why { color:var(--sub); font-size:18px; margin:8px 0 0; }
-  .stopcard { border-color:var(--stop); background:var(--stop-bg); }
-  .stopcard h2 { color:var(--stop); font-size:30px; }
-  .stopcard ul { margin:0; padding-left:24px; }
   .row2 { display:grid; grid-template-columns:1fr 1fr; gap:12px; }
+  .btn { display:flex; align-items:center; justify-content:center; width:100%; min-height:64px; padding:12px 16px;
+         font:inherit; font-weight:800; line-height:1.35; border-radius:12px; cursor:pointer; text-align:center;
+         -webkit-tap-highlight-color:transparent; }
+  .btn-main { min-height:72px; border:3px solid var(--ink); background:var(--ink); color:#fff; }
+  .btn-sub { border:2px solid var(--line); background:var(--field); color:var(--ink); }
+  .btn-main:active { background:var(--sub); }
+  .btn-sub:active, .upload:active { background:var(--pick); border-color:var(--ink); }
+  .btn:disabled { background:var(--band); border-color:var(--band); color:var(--line); cursor:default; }
+  .btn:focus-visible, input:focus-visible, .upload:focus-within { outline:4px solid var(--ink); outline-offset:3px; }
 
-  details { margin-top:24px; font-size:16px; color:var(--sub); }
-  details pre { white-space:pre-wrap; font:inherit; background:var(--band); padding:12px; border-radius:8px; }
-  .loading { padding:48px 0; text-align:center; font-size:24px; font-weight:800; }
+  .task, .voice { justify-content:space-between; gap:12px; text-align:left; font-weight:700; }
+  .task::after { content:"›"; flex:none; font-size:28px; line-height:1; font-weight:400; color:var(--line); }
+  .task.high::after { content:"멈춤 안내"; padding:4px 8px; border:2px solid var(--stop); border-radius:8px;
+                      font-size:16px; line-height:1.2; font-weight:700; color:var(--stop); }
+  .voice[aria-pressed="true"] { background:var(--pick); border:3px solid var(--ink); font-weight:800; }
+  .voice[aria-pressed="true"]::after { content:"✓ 고름"; flex:none; font-size:18px; }
+  input[type=text] { width:100%; min-height:64px; padding:12px 16px; font:inherit; border:2px solid var(--line);
+                     border-radius:12px; background:var(--field); color:var(--ink); }
+  input[type=text]::placeholder { color:var(--line); }
+
+  /* 화면 올리기: 사진을 고르기 전에는 이 칸이 가장 크다. 고른 뒤에는 작아지고 검은 버튼이 주인공이 된다 */
+  .upload { display:flex; align-items:center; justify-content:center; position:relative; min-height:128px; padding:16px;
+            border:3px solid var(--ink); border-radius:16px; background:var(--field);
+            font-size:24px; font-weight:800; text-align:center; cursor:pointer; }
+  .upload.picked { min-height:64px; border:2px solid var(--line); border-radius:12px; font-size:20px; }
+  .upload input { position:absolute; inset:0; width:100%; height:100%; opacity:0; cursor:pointer; }
+  .preview { display:block; max-width:100%; max-height:320px; margin:16px auto 0; border:2px solid var(--line); border-radius:12px; }
+
+  /* 안내 표지: 눌러야 할 곳 하나만, 화면에서 가장 크게 */
+  .sign { padding:24px 20px; border:3px solid var(--ink); border-radius:16px; background:var(--pick); }
+  .sign .target { font-size:clamp(36px, 11vw, 48px); line-height:1.2; font-weight:800; overflow-wrap:anywhere; }
+  .sign .verb { font-size:24px; line-height:1.4; font-weight:700; }
+  .sign .target:not([hidden]) + .verb { margin-top:12px; padding-top:12px; border-top:3px solid var(--ink); }
+  .sign .target[hidden] + .verb { font-size:32px; line-height:1.3; font-weight:800; }   /* 옆으로 밀기처럼 누를 곳이 없을 때 */
+  .why { color:var(--sub); font-size:18px; margin-top:16px; }
+
+  /* 멈춤 표지: 빨간 띠에 흰 글씨. 색과 함께 글로도 말한다 */
+  .stop-sign { border:3px solid var(--stop); border-radius:16px; background:var(--field); overflow:hidden; }
+  .stop-head { padding:20px; background:var(--stop); color:#fff; font-size:32px; line-height:1.3; font-weight:800; }
+  .stop-body { padding:20px; }
+  .stop-body ul { padding-left:24px; }
+  .stop-advice { margin-top:16px; padding-top:16px; border-top:2px solid var(--line); font-weight:700; }
+
+  /* 기다림: 계단이 한 칸씩 올라간다 */
+  .loading { padding:64px 0; text-align:center; font-size:24px; font-weight:800; }
+  .climb { display:inline-flex; align-items:flex-end; gap:4px; height:56px; margin-bottom:24px; }
+  .climb i { width:24px; background:var(--ink); animation:climb 1.5s infinite both; }
+  .climb i:nth-child(1) { height:20px; }
+  .climb i:nth-child(2) { height:38px; animation-delay:.3s; }
+  .climb i:nth-child(3) { height:56px; animation-delay:.6s; }
+  @keyframes climb { 0%, 15% { opacity:.15; } 40%, 85% { opacity:1; } 100% { opacity:.15; } }
+  @media (prefers-reduced-motion: reduce) { .climb i { animation:none; } }
+  .climb.still i { animation:none; }   /* 끝 화면: 올라온 걸음 수만큼 선 계단 */
+  .climb:empty { display:none; }
+
   .error { color:var(--stop); font-weight:800; margin-top:16px; }
-  footer { margin-top:40px; color:var(--sub); font-size:16px; }
+  details { margin-top:32px; font-size:16px; color:var(--sub); }
+  details summary { padding:10px 0; cursor:pointer; }
+  details pre { white-space:pre-wrap; margin:0 0 8px; font:inherit; background:var(--band); padding:12px; border-radius:8px; }
+  footer { margin-top:48px; padding-top:16px; border-top:3px solid var(--ink); color:var(--sub); font-size:16px; }
+  .foot-title { font-size:18px; font-weight:800; color:var(--ink); margin-bottom:8px; }
+  footer ul { padding-left:20px; }
+  footer li + li { margin-top:4px; }
+  #model-name { margin-top:8px; }
 </style>
 </head>
 <body>
 <main>
-  <div class="top"><p class="brand">한 걸음</p><span class="step-no" id="step-no"></span></div>
+  <header class="top">
+    <div class="brand">
+      <svg class="mark" viewBox="0 0 100 100" aria-hidden="true"><rect width="100" height="100" rx="20" fill="#ffd84d"/><path d="M24 74V60h18V45h18V30h18v44z" fill="#111"/></svg>
+      <p class="brand-name">한 걸음<span>휴대폰 안내</span></p>
+    </div>
+    <div class="steps"><span class="stairs" id="stairs" aria-hidden="true"></span><span class="step-no" id="step-no"></span></div>
+  </header>
 
   <!-- 1. 하려는 일 고르기 -->
   <section id="v-task">
-    <h2>무엇을 하고 싶으세요?</h2>
+    <h1 class="headline">무엇을 하고 싶으세요?</h1>
     <div class="stack" id="tasks"></div>
-    <p class="hint" style="margin-top:24px">목록에 없으면 적어 주세요</p>
-    <div class="stack" style="margin-top:8px">
-      <input type="text" id="free-task" maxlength="60" placeholder="예: 사진을 컴퓨터로 옮기기">
-      <button type="button" class="btn btn-sub" id="free-go">이 일로 시작하기</button>
+    <div class="block">
+      <h2 class="sub-title">목록에 없으면 적어 주세요</h2>
+      <div class="stack">
+        <input type="text" id="free-task" maxlength="60" placeholder="예: 사진을 컴퓨터로 옮기기" aria-label="하려는 일 적기">
+        <button type="button" class="btn btn-sub" id="free-go">이 일로 시작하기</button>
+      </div>
     </div>
-    <h2 style="margin-top:40px">읽어 주는 목소리</h2>
-    <p class="hint" style="margin:-8px 0 12px">누르면 그 목소리로 들어 볼 수 있어요</p>
-    <div class="stack" id="voices"></div>
-    <p class="hint speak-note"></p>
+    <div class="block">
+      <h2 class="sub-title">읽어 주는 목소리</h2>
+      <p class="hint">누르면 그 목소리로 들어 볼 수 있어요</p>
+      <div class="stack" id="voices"></div>
+      <p class="hint speak-note"></p>
+    </div>
   </section>
 
   <!-- 2. 지금 화면 올리기 -->
   <section id="v-upload" hidden>
-    <h2 id="upload-title">지금 휴대폰 화면을 찍어서 올려 주세요</h2>
-    <p class="hint" id="upload-task"></p>
-    <label class="upload" style="margin-top:20px">화면 사진 고르기<input type="file" id="file" accept="image/png,image/jpeg,image/webp"></label>
+    <p class="eyebrow" id="upload-task"></p>
+    <h1 class="headline" id="upload-title">지금 휴대폰 화면을 찍어서 올려 주세요</h1>
+    <label class="upload" id="upload-box"><span id="upload-label">화면 사진 고르기</span><input type="file" id="file" accept="image/png,image/jpeg,image/webp"></label>
     <img class="preview" id="preview" alt="올린 화면" hidden>
-    <div class="stack" style="margin-top:20px">
+    <div class="stack after">
       <button type="button" class="btn btn-main" id="ask" disabled>다음에 할 일 알려 주세요</button>
       <button type="button" class="btn btn-sub" id="quit1">그만하기</button>
     </div>
     <p class="error" id="error" role="alert"></p>
   </section>
 
-  <section id="v-loading" hidden><p class="loading">화면을 보고 있어요…</p></section>
+  <section id="v-loading" hidden>
+    <div class="loading" role="status"><span class="climb" aria-hidden="true"><i></i><i></i><i></i></span><p>화면을 보고 있어요…</p></div>
+  </section>
 
   <!-- 3. 안내 카드 (Safety Gate 통과) -->
   <section id="v-card" hidden>
-    <div class="card">
-      <p class="verb" id="verb"></p>
+    <p class="eyebrow">지금 할 일</p>
+    <div class="sign">
       <div class="target" id="target"></div>
-      <p class="why" id="why"></p>
+      <p class="verb" id="verb"></p>
     </div>
-    <div class="stack" style="margin-top:20px">
+    <p class="why" id="why"></p>
+    <div class="stack after">
       <button type="button" class="btn btn-sub" id="speak">소리로 듣기</button>
       <button type="button" class="btn btn-main" id="did">했어요, 다음 화면 올리기</button>
       <div class="row2">
@@ -132,12 +197,14 @@
 
   <!-- 4. 멈춤 (Safety Gate 차단) -->
   <section id="v-stop" hidden>
-    <div class="card stopcard">
-      <h2>여기서는 멈출게요</h2>
-      <ul id="stop-reasons"></ul>
-      <p style="margin:16px 0 0; font-weight:700">잘못 누르면 되돌리기 어려울 수 있어요.<br>가족이나 주변 분께 같이 봐 달라고 해 주세요.</p>
+    <div class="stop-sign">
+      <h1 class="stop-head">여기서는 멈출게요</h1>
+      <div class="stop-body">
+        <ul id="stop-reasons"></ul>
+        <p class="stop-advice">잘못 누르면 되돌리기 어려울 수 있어요.<br>가족이나 주변 분께 같이 봐 달라고 해 주세요.</p>
+      </div>
     </div>
-    <div class="stack" style="margin-top:20px">
+    <div class="stack after">
       <button type="button" class="btn btn-sub" id="speak-stop">소리로 듣기</button>
       <button type="button" class="btn btn-main" id="restart1">처음으로</button>
     </div>
@@ -147,16 +214,23 @@
 
   <!-- 5. 끝 -->
   <section id="v-done" hidden>
-    <h2 id="done-title"></h2>
+    <div class="climb still" id="done-stairs" aria-hidden="true"></div>
+    <h1 class="headline" id="done-title"></h1>
     <p id="done-text"></p>
-    <button type="button" class="btn btn-main" id="restart2" style="margin-top:20px">처음으로</button>
+    <button type="button" class="btn btn-main after" id="restart2">처음으로</button>
   </section>
 
-  <footer>시연용 시제품입니다. 올린 화면은 Google Gemini로 보내지고, Google이 서비스 개선에 쓰거나
-    사람이 볼 수도 있어요. 이름·전화번호·계좌·대화 내용이 보이는 화면은 가린 뒤에 올려 주세요.
-    「소리로 듣기」를 누르면 안내 문장도 Google로 보내 목소리를 만들어요.
-    돈·인증이 걸린 일로 보이면 안내를 멈추지만, 모든 경우를 다 막지는 못해요.
-    <span id="model-name"></span></footer>
+  <footer>
+    <h2 class="foot-title">알아 두세요</h2>
+    <ul>
+      <li>시연용 시제품입니다.</li>
+      <li>올린 화면은 Google Gemini로 보내지고, Google이 서비스 개선에 쓰거나 사람이 볼 수도 있어요.
+        이름·전화번호·계좌·대화 내용이 보이는 화면은 가린 뒤에 올려 주세요.</li>
+      <li>「소리로 듣기」를 누르면 안내 문장도 Google로 보내 목소리를 만들어요.</li>
+      <li>돈·인증이 걸린 일로 보이면 안내를 멈추지만, 모든 경우를 다 막지는 못해요.</li>
+    </ul>
+    <p id="model-name"></p>
+  </footer>
 </main>
 
 <script>
@@ -171,10 +245,25 @@ const VERB = {
 };
 
 let state;
+// 머리의 계단: 지난 화면은 검은 칸, 지금 화면은 노란 칸. 화면을 넘길 때마다 한 칸씩 높아진다 (여섯 칸까지 그린다)
+function renderSteps(n) {
+  const from = Math.max(1, n - 5);
+  $("stairs").innerHTML = "";
+  for (let i = from; i <= n; i++) {
+    const s = document.createElement("i");
+    s.style.height = `${16 + (i - from) * 4}px`;
+    if (i === n) s.className = "now";
+    $("stairs").append(s);
+  }
+}
+function clearUpload() {
+  $("file").value = ""; $("preview").hidden = true; $("ask").disabled = true; $("error").textContent = "";
+  $("upload-box").classList.remove("picked"); $("upload-label").textContent = "화면 사진 고르기";
+}
 function reset() {
   state = { task: null, history: [], image: null, mime: null };
-  $("file").value = ""; $("preview").hidden = true; $("ask").disabled = true; $("error").textContent = "";
-  $("step-no").textContent = "";
+  clearUpload();
+  $("step-no").textContent = ""; $("stairs").innerHTML = "";
   show("v-task");
 }
 
@@ -207,9 +296,10 @@ function start(task) {
 function toUpload() {
   const n = state.history.length + 1;
   $("step-no").textContent = `${n}번째 화면`;
+  renderSteps(n);
   $("upload-title").textContent = n === 1 ? "지금 휴대폰 화면을 찍어서 올려 주세요" : "누른 뒤 바뀐 화면을 올려 주세요";
   $("upload-task").textContent = `하려는 일: ${state.task.task_name}`;
-  $("file").value = ""; $("preview").hidden = true; $("ask").disabled = true; $("error").textContent = "";
+  clearUpload();
   show("v-upload");
 }
 
@@ -232,6 +322,7 @@ $("file").onchange = async () => {
   const f = $("file").files[0];
   if (!f) return;
   $("preview").src = URL.createObjectURL(f); $("preview").hidden = false;
+  $("upload-box").classList.add("picked"); $("upload-label").textContent = "다른 사진으로 바꾸기";
   try {
     const { data, mime } = await readImage(f);
     state.image = data; state.mime = mime;
@@ -395,11 +486,18 @@ $("speak-stop").onclick = () => say(lastSpeech, $("speak-stop"));
 
 $("did").onclick = () => { state.history.push(state.card.target); toUpload(); };
 $("finish").onclick = () => {
+  $("done-stairs").innerHTML = "";
+  for (let i = 0; i < Math.min(state.history.length + 1, 6); i++) {
+    const s = document.createElement("i");
+    s.style.height = `${16 + i * 8}px`;
+    $("done-stairs").append(s);
+  }
   $("done-title").textContent = "잘 하셨어요";
   $("done-text").textContent = `"${state.task.task_name}"을(를) ${state.history.length + 1}단계 만에 마쳤어요.`;
   show("v-done");
 };
 const quit = () => {
+  $("done-stairs").innerHTML = "";
   $("done-title").textContent = "여기서 그만할게요";
   $("done-text").textContent = "언제든 처음부터 다시 하실 수 있어요.";
   show("v-done");
