@@ -26,3 +26,10 @@ prototype/.last_address
 
 # 4차시 가족 확인 기록 (이름은 없지만 메모에 개인 이야기가 들어갈 수 있음 — 집계만 보고서에 쓴다)
 results/family_check/
+
+# 한걸음 앱: 실행 묶음(67MB)과 서명키, 서명 비밀번호가 적힌 빌드 파일은 올리지 않는다
+hangeoreum-app/runtime/
+hangeoreum-app/android/signing/
+hangeoreum-app/android/app/build.gradle
+hangeoreum-app/android/scripts/build_apk.py
+*.keystore
