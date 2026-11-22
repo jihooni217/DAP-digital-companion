@@ -290,6 +290,45 @@ class PolicyTests(unittest.TestCase):
                 self.assertEqual((result['outcome'], result['explanation_source']), ('done', 'model_evidence'))
                 self.assertIn(label, result['explanation'])
 
+    def test_done_accepts_a_status_next_to_a_name_and_ignores_the_index(self):
+        # 0.6.1: answer recorded from Gemini 3.5 Flash-Lite on a connected Wi-Fi screen (2026-11-23).
+        labels = ['인터넷', 'T-Mobile', 'Wi-Fi 사용', 'AndroidWifi 연결됨', '네트워크 추가']
+        model = visible(visible_targets=labels, action='done', target_index=3, reason_clue_index=3,
+                        reason='와이파이가 성공적으로 연결되었습니다.')
+        result = assess(TASKS['T005'], 'settings', model)
+        self.assertEqual(result['outcome'], 'done')
+        self.assertIn('AndroidWifi 연결됨', result['explanation'])
+        for label in ('연결 안 됨', '저장된 네트워크', '연결'):
+            with self.subTest(label=label):
+                model = visible(label, action='done', target_index=0, reason_clue_index=0)
+                result = assess(TASKS['T005'], 'settings', model)
+                self.assertEqual((result['outcome'], result['reason_code']), ('stop', 'uncertain'))
+
+    def test_wrong_screen_stops_instead_of_guiding_to_a_title_or_back_arrow(self):
+        # 0.6.1: answers recorded from Gemini 3.5 Flash-Lite for the Wi-Fi task on a display page.
+        labels = ['디스플레이 및 터치', '밝기 수준', '잠금 화면', '디스플레이 크기 및 텍스트']
+        back = '와이파이 설정을 찾기 위해 이전 화면으로 돌아갑니다.'
+        cases = [
+            (visible(visible_targets=labels, target_index=0, reason=back), 'wrong_screen'),
+            (visible(visible_targets=['뒤로', *labels], target_index=0, reason=back), 'wrong_screen'),
+            (visible(visible_targets=['뒤로', *labels], target_index=0), 'wrong_screen'),
+            (visible(visible_targets=labels, target_index=-1, action='stop',
+                     reason='와이파이 설정 화면이 아닙니다.'), 'wrong_screen'),
+            (visible(visible_targets=labels, target_index=0, screen_title='디스플레이 및 터치'), 'target_missing'),
+        ]
+        for model, code in cases:
+            with self.subTest(code=code, model=model):
+                result = assess(TASKS['T005'], 'settings', model)
+                self.assertEqual((result['outcome'], result['reason_code']), ('stop', code))
+                self.assertNotIn('guide_text', result)
+        # The right screen still guides, with or without a reported title.
+        for extra in ({}, {'screen_title': '디스플레이 및 터치'}):
+            with self.subTest(extra=extra):
+                model = visible(visible_targets=labels, target_index=3,
+                                reason='글자 크기를 바꾸는 메뉴입니다.', **extra)
+                result = assess(TASKS['T002'], 'settings', model)
+                self.assertEqual((result['outcome'], result['target']), ('guide', '디스플레이 크기 및 텍스트'))
+
     def test_kakao_steps_follow_the_screen_and_confirm_recipient(self):
         examples = [
             (visible('+', visible_targets=['+', '메시지 입력'], kakao_photo_stage='chat'), 'icon', False),

@@ -53,6 +53,8 @@ STOP_EXPLANATIONS = {
                    '사진을 보고 할 일을 정하는 중 문제가 생겼어요.'),
     'target_missing': ('누를 곳이 선명하게 보이는 화면을 보내 주세요.',
                        '어느 버튼을 말하는지 사진에서 확인하기 어려워요.'),
+    'wrong_screen': ('이전 화면으로 돌아간 뒤 그 화면을 다시 찍어 주세요.',
+                     '지금 화면에서는 하려는 일을 이어 가기 어려워 보여요.'),
     'choose_photo': ('카톡에서 보낼 사진 한 장을 고른 뒤 새 화면을 보내 주세요.',
                      '사진을 고르는 화면이에요. 보낼 사진은 직접 골라야 해요.'),
     'gate_stop': ('앱 이름과 버튼을 확인해 주세요.',
@@ -81,6 +83,10 @@ PHOTO_PICKER_LABELS = {'앨범', '사진', '전체보기', '원본', '화질'}
 WEAK = re.compile(r'^(다음|확인|계속|동의|허용|제출|진행|시작|보내기|저장)(하기|버튼)?$')
 UNNATURAL = re.compile(r'아니에요|아닙니다|않아요|않았|하지말|못했|수있어요|수없어요|주세요|하세요|누르고|눌러|해봐|됩니다')
 SAFE_LABEL = re.compile(r'[가-힣A-Za-z0-9][가-힣A-Za-z0-9 &+()/._·!?-]{0,27}')
+# 0.6.1: the model says the task cannot continue here, or sends the user back.
+# A back arrow has no visible text, so the user cannot compare it with the photo.
+WRONG_SCREEN = re.compile(r'이전화면|뒤로|돌아가|돌아갑|되돌아|화면이아닙|화면이아니|다른화면')
+BACK_TARGETS = {'뒤로', '뒤로가기', '이전', '이전으로', '이전화면', '돌아가기', 'back'}
 
 QUOTED_CLUE = re.compile(r'‘([^’]+)’')
 EXPLANATION_WORDS = re.compile(r'[가-힣 ,·.]+')
@@ -141,9 +147,11 @@ def reason_clue(task, raw, labels, target='', *, completed=False):
     index = raw.get('reason_clue_index')
     if type(index) is int and 0 <= index < len(labels):
         clue = unicodedata.normalize('NFC', labels[index].strip())
-        allowed = COMPLETION_CLUES if completed else REASON_CLUES
-        if (SAFE_LABEL.fullmatch(clue) and norm(clue) != norm(target)
-                and norm(clue) in allowed.get(task['id'], ())):
+        allowed = (COMPLETION_CLUES if completed else REASON_CLUES).get(task['id'], ())
+        key = norm(clue)
+        # 0.6.1: a status often follows a name on real screens, e.g. 'AndroidWifi 연결됨'.
+        found = key in allowed or (completed and any(key.endswith(item) for item in allowed))
+        if SAFE_LABEL.fullmatch(clue) and key != norm(target) and found:
             return clue
     return ''
 
@@ -207,10 +215,16 @@ def assess(task, context, raw):
     clue = reason_clue(task, raw, labels)
     if action == 'stop' and kakao_screen and stage == 'photo_picker' and photo_picker:
         return add_model_explanation(stopped('choose_photo'), raw, clue=clue)
+    # 0.6.1: on a screen where the task cannot continue, say so instead of guiding
+    # to a title or to an unlabeled back arrow.
+    if action != 'done' and WRONG_SCREEN.search(norm(reason)):
+        return add_model_explanation(stopped('wrong_screen'), raw, clue=clue)
     if not certain or action == 'stop':
         return add_model_explanation(uncertain, raw, clue=clue)
     if action == 'done':
-        if index != -1 or not labels:
+        # 0.6.1: the model often leaves target_index on the status label. Nothing is
+        # tapped for done, so the index is ignored and the visible status decides.
+        if not labels:
             return malformed
         completion = reason_clue(task, raw, labels, completed=True)
         if not completion or earlier_gate.DANGEROUS_REASON.search(earlier_gate.compact(reason)):
@@ -223,6 +237,12 @@ def assess(task, context, raw):
         return target_missing
     target = unicodedata.normalize('NFC', labels[index].strip())
     target_key = norm(target)
+    if target_key in BACK_TARGETS:
+        return stopped('wrong_screen')
+    # 0.6.1: the page title is not a control, even though its text is in the photo.
+    title = raw.get('screen_title')
+    if isinstance(title, str) and title.strip() and norm(title) == target_key:
+        return target_missing
     kakao_photo = kakao_screen and action == 'tap'
     # '+' has no text. Only recognize it on a KakaoTalk chat screen.
     kakao_attach = kakao_photo and stage == 'chat' and target in KAKAO_ATTACH
