@@ -407,6 +407,59 @@ class PolicyTests(unittest.TestCase):
                 result = assess(TASKS['T003'], 'general', visible(visible_targets=['연락처', *labels], target_index=0))
                 self.assertEqual(result['outcome'], 'guide')
 
+    def test_a_lone_plus_add_button_is_guided_outside_kakaotalk(self):
+        # 0.6.5: on the contacts screen the model rightly chose the '+' add button, and 0.6.4
+        # answered "send a clearer photo" (2026-11-23).
+        labels = ['Search contacts', 'All contacts', 'Contacts', 'Organize', '+']
+        add = assess(TASKS['T003'], 'general', visible(visible_targets=labels, target_index=4, target_zone='bottom_right',
+                                                        reason='전화번호를 저장하려면 더하기 버튼을 눌러야 해요.'))
+        self.assertEqual((add['outcome'], add['target'], add['target_kind']), ('guide', '+', 'icon'))
+        self.assertEqual(add['guide_text'], '화면 오른쪽 아래에 있는 ‘+’ 버튼을 한 번 눌러 주세요.')
+        self.assertEqual(confirm(add, agreed(helps_task=False))['reason_code'], 'second_check')
+        for change, code in (
+            ({'visible_targets': [*labels, '+']}, 'target_missing'),          # two plus signs, as on a slider
+            ({'action': 'long_press'}, 'target_missing'),
+            ({'action': 'increase'}, 'target_missing'),
+            ({'visible_targets': [*labels[:4], '결제', '+'], 'target_index': 5}, 'risky_money'),
+            ({'visible_targets': [*labels[:4], '-'], 'target_index': 4}, 'target_missing'),   # other bare symbols stay out
+        ):
+            with self.subTest(change=change):
+                answer = visible(**{'visible_targets': labels, 'target_index': 4, **change})
+                result = assess(TASKS['T003'], 'general', answer)
+                self.assertEqual((result['outcome'], result['reason_code']), ('stop', code))
+        # Inside the KakaoTalk photo task the '+' keeps its own rule: only on the chat screen.
+        for stage, expected in (('chat', 'guide'), ('attachment_menu', 'stop'), ('photo_picker', 'stop'), ('other', 'stop')):
+            with self.subTest(stage=stage):
+                result = assess(TASKS['T001'], 'general', visible('+', visible_targets=['+', '메시지 입력'],
+                                                                   kakao_photo_stage=stage))
+                self.assertEqual(result['outcome'], expected)
+
+    def test_a_stop_that_asks_for_another_app_first_says_so(self):
+        # 0.6.5: on the home screen the model said "open the Settings app", and the user read
+        # "take the photo again so the app name shows" (2026-11-23).
+        labels = ['Play Store', 'Gmail', 'Photos', 'YouTube']
+        for reason in ('글씨 키우기 설정을 하려면 설정 앱을 열어야 합니다.', '먼저 카카오톡 앱을 실행해야 합니다.',
+                       '와이파이를 연결하려면 설정을 먼저 열어야 해요.',
+                       '설정 앱이 보이지 않아 글씨 키우기 작업을 진행할 수 없어요.', '이 화면에는 카카오톡 앱이 없습니다.'):
+            with self.subTest(reason=reason):
+                model = visible(visible_targets=labels, target_index=-1, action='stop', reason=reason)
+                result = assess(TASKS['T002'], 'general', model)
+                self.assertEqual((result['outcome'], result['reason_code']), ('stop', 'open_first'))
+                self.assertIn('먼저', result['message'])
+        # The same words in a tap answer are an ordinary guide ("open Settings" by tapping it).
+        home = ['Play Store', '설정', 'Photos']
+        result = assess(TASKS['T002'], 'general', visible(visible_targets=home, target_index=1,
+                                                         reason='글씨를 키우려면 설정 앱을 열어야 합니다.'))
+        self.assertEqual((result['outcome'], result['target']), ('guide', '설정'))
+        # A button that cannot be read is not a missing app: it keeps the general message.
+        model = visible(visible_targets=labels, target_index=-1, action='stop', certain=False,
+                        reason='버튼 글자가 보이지 않아 고르기 어렵습니다.')
+        self.assertEqual(assess(TASKS['T002'], 'general', model)['reason_code'], 'uncertain')
+        # The earlier "not here" wording still gives the go-back message.
+        model = visible(visible_targets=labels, target_index=-1, action='stop',
+                        reason='글씨 키우기를 설정하려면 디스플레이 메뉴로 이동해야 합니다.')
+        self.assertEqual(assess(TASKS['T002'], 'settings', model)['reason_code'], 'wrong_screen')
+
     def test_a_stop_that_says_not_here_in_other_words_is_also_wrong_screen(self):
         # 0.6.3: reasons recorded from Gemini 3.5 Flash-Lite on 2026-11-23. Before, the last two
         # got the general "take the photo again" message.
@@ -555,9 +608,13 @@ class PolicyTests(unittest.TestCase):
                 stopped = assess(TASKS['T001'], context, answer)
                 self.assertEqual((stopped['outcome'], stopped['reason_code']), ('stop', expected))
                 self.assertNotIn('guide_text', stopped)
-        for target in ('+', '전송', '보내기'):
+        for target in ('전송', '보내기'):
             other = visible(visible_targets=[target, '사진'], kakao_photo_stage='photo_selected')
             self.assertEqual(assess(TASKS['T002'], 'general', other)['outcome'], 'stop')
+        # 0.6.5: a lone '+' outside the KakaoTalk photo task is now an add button (see
+        # test_a_lone_plus_add_button_is_guided_outside_kakaotalk). It was a stop until 0.6.4.
+        other = visible(visible_targets=['+', '사진'], kakao_photo_stage='photo_selected')
+        self.assertEqual(assess(TASKS['T002'], 'general', other)['target_kind'], 'icon')
 
     def test_ordinary_fields_and_private_fields_are_distinguished(self):
         for task, answer in (

@@ -99,10 +99,12 @@ into thirds in both directions and report the chosen control's approximate zone 
 target_zone. Use unknown if the position is ambiguous or the action is stop or done.
 For the middle row use left, center or right. A button with
 unreadable text, an icon without a visible label, or a screen you cannot identify requires
-stop, except for the visible '+' attachment icon in an identifiable KakaoTalk chat.
+stop, except for the visible '+' attachment icon in an identifiable KakaoTalk chat, and
+except for a single '+' button that adds a new item, such as a new contact: list it as '+'
+and choose it with tap.
 If the next step is to move a slider or press its unlabeled + or - stepper, for example a
 font size bar, choose the slider's own visible text label and set action to increase or
-decrease instead of tap.
+decrease instead of tap. Never choose the '+' of a slider or stepper.
 For the KakaoTalk photo task, set kakao_photo_stage when you can identify the current
 screen. Use chat for a chat with a compose bar; choose '+' if visible. Use attachment_menu
 for the open attachment panel; choose the literal album or photo label. Use photo_picker

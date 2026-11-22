@@ -63,6 +63,8 @@ STOP_EXPLANATIONS = {
                        '어느 버튼을 말하는지 사진에서 확인하기 어려워요.'),
     'wrong_screen': ('이전 화면으로 돌아간 뒤 그 화면을 다시 찍어 주세요.',
                      '지금 화면에서는 하려는 일을 이어 가기 어려워 보여요.'),
+    'open_first': ('먼저 그 일을 하는 앱이나 메뉴를 열고, 그 화면을 찍어 주세요.',
+                   '지금 화면에서는 이 일을 시작할 곳이 보이지 않아요.'),
     'permission_prompt': ('허용할지는 가까운 사람과 함께 정한 뒤, 창이 사라진 화면을 다시 찍어 주세요.',
                           '앱이 권한을 달라고 묻는 창이에요. 무엇을 허용하는지 사진만으로는 알기 어려워요.'),
     'second_check': ('같은 화면을 다시 찍거나 글로 순서를 보세요.',
@@ -103,6 +105,10 @@ WRONG_SCREEN = re.compile(r'이전화면|뒤로|돌아가|돌아갑|되돌아|�
 # 0.6.3: other ways the model says "not here" when it stops on its own. Only read for a stop
 # answer: a tap answer may rightly say that a menu leads to the next screen.
 WRONG_PLACE = re.compile(r'(화면|곳|페이지|메뉴|단계)[이은는가]?(아닙|아니)|(으로|로)이동해야|(으로|로)가야')
+# 0.6.5: the model stops because another app or menu has to be opened first (for example the
+# home screen for a settings task). "Go back" would be the wrong advice there.
+OPEN_FIRST = re.compile(r'(앱|어플|애플리케이션|설정|메뉴)(을|를)?(먼저)?(열어야|실행해야|켜야|찾아야)'
+                        r'|(앱|어플|애플리케이션|설정|메뉴)(이|가)?(보이지않|없어|없습니다)')
 BACK_TARGETS = {'뒤로', '뒤로가기', '이전', '이전으로', '이전화면', '돌아가기', 'back'}
 # 0.6.2: KakaoTalk shows a count on the send button ('1 전송') and puts '송금' in the same
 # attachment menu as '앨범'. Both are handled only inside the KakaoTalk photo task.
@@ -257,6 +263,8 @@ def assess(task, context, raw):
     # 0.6.2: the stage alone is enough for this stop, which only asks the user to pick a photo.
     if action == 'stop' and kakao_screen and stage == 'photo_picker':
         return add_model_explanation(stopped('choose_photo'), raw, clue=clue)
+    if action == 'stop' and OPEN_FIRST.search(norm(reason)):
+        return add_model_explanation(stopped('open_first'), raw, clue=clue)
     # 0.6.1: on a screen where the task cannot continue, say so instead of guiding
     # to a title or to an unlabeled back arrow.
     if (action != 'done' and WRONG_SCREEN.search(norm(reason))
@@ -289,13 +297,17 @@ def assess(task, context, raw):
     kakao_photo = kakao_screen and action == 'tap'
     # '+' has no text. Only recognize it on a KakaoTalk chat screen.
     kakao_attach = kakao_photo and stage == 'chat' and target in KAKAO_ATTACH
+    # 0.6.5: outside the KakaoTalk photo task a lone '+' is an add button (a new contact, for
+    # example). It is allowed only as a tap; the rule below still stops it when the screen
+    # shows more than one '+', and a real answer must also pass the second check.
+    add_button = not kakao_screen and action == 'tap' and target in KAKAO_ATTACH
     # '보내기' is ambiguous on its own. Require the photo picker with a selected image
     # and another recognizable control in the same image.
     # 0.6.2: '1 전송' is the same button with a count, so it needs the same evidence
     # and the same recipient check as '전송'.
     send_label = bool(KAKAO_SEND_LABEL.fullmatch(target_key))
     kakao_send = (kakao_photo and stage == 'photo_selected' and send_label and photo_picker)
-    if not kakao_attach and (
+    if not (kakao_attach or add_button) and (
         not SAFE_LABEL.fullmatch(target) or UNNATURAL.search(target_key)
         or not re.search('[가-힣A-Za-z]', target) or len(re.findall(r'\d', target)) > 3
         or (WEAK.fullmatch(target_key) and not kakao_send)
@@ -315,7 +327,7 @@ def assess(task, context, raw):
         return stopped('gate_stop')
     zone = raw.get('target_zone')
     location = TARGET_LOCATIONS.get(zone, '') if isinstance(zone, str) else ''
-    target_kind = 'icon' if kakao_attach else 'text'
+    target_kind = 'icon' if kakao_attach or add_button else 'text'
     caution = f'‘{money_neighbour}’은 누르지 마세요.' if money_neighbour else ''
     guide_text = compose(target, ACTIONS[action], location, target_kind, kakao_send, caution)
     clue = reason_clue(task, raw, labels, target)
