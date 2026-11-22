@@ -55,6 +55,10 @@ STOP_EXPLANATIONS = {
                        '어느 버튼을 말하는지 사진에서 확인하기 어려워요.'),
     'wrong_screen': ('이전 화면으로 돌아간 뒤 그 화면을 다시 찍어 주세요.',
                      '지금 화면에서는 하려는 일을 이어 가기 어려워 보여요.'),
+    'second_check': ('같은 화면을 다시 찍거나 글로 순서를 보세요.',
+                     'AI가 고른 곳을 한 번 더 확인했는데 맞는지 분명하지 않았어요.'),
+    'second_check_failed': ('잠시 뒤 같은 사진으로 다시 해 주세요.',
+                            'AI가 고른 곳을 한 번 더 확인하지 못했어요.'),
     'choose_photo': ('카톡에서 보낼 사진 한 장을 고른 뒤 새 화면을 보내 주세요.',
                      '사진을 고르는 화면이에요. 보낼 사진은 직접 골라야 해요.'),
     'gate_stop': ('앱 이름과 버튼을 확인해 주세요.',
@@ -87,6 +91,13 @@ SAFE_LABEL = re.compile(r'[가-힣A-Za-z0-9][가-힣A-Za-z0-9 &+()/._·!?-]{0,27
 # A back arrow has no visible text, so the user cannot compare it with the photo.
 WRONG_SCREEN = re.compile(r'이전화면|뒤로|돌아가|돌아갑|되돌아|화면이아닙|화면이아니|다른화면')
 BACK_TARGETS = {'뒤로', '뒤로가기', '이전', '이전으로', '이전화면', '돌아가기', 'back'}
+# 0.6.2: KakaoTalk shows a count on the send button ('1 전송') and puts '송금' in the same
+# attachment menu as '앨범'. Both are handled only inside the KakaoTalk photo task.
+KAKAO_SEND_LABEL = re.compile(r'\d{0,2}(보내기|전송)')
+KAKAO_ALBUM = {'앨범', '사진'}
+KAKAO_MENU_MONEY = {'송금'}
+ZONES = (('top_left', 'top', 'top_right'), ('left', 'center', 'right'),
+         ('bottom_left', 'bottom', 'bottom_right'))
 
 QUOTED_CLUE = re.compile(r'‘([^’]+)’')
 EXPLANATION_WORDS = re.compile(r'[가-힣 ,·.]+')
@@ -204,16 +215,29 @@ def assess(task, context, raw):
         return malformed
     if risk != 'normal':
         return stopped(RISK_CODES[risk])
-    for kind, pattern in SCREEN_RISKS.items():
-        if any(pattern.search(norm(label)) for label in labels):
-            return stopped(RISK_CODES[kind])
-    if any(earlier_gate.LINK.search(earlier_gate.clean(label)) for label in labels):
-        return stopped(RISK_CODES['message'])
     stage = raw.get('kakao_photo_stage')
     kakao_screen = task['id'] == 'T001' and context in {'general', 'unknown'}
-    photo_picker = any(norm(label) in PHOTO_PICKER_LABELS for label in labels)
+    # 0.6.2: in KakaoTalk's attachment menu '송금' sits beside '앨범'. Choosing the album
+    # there is not a money step, so that one neighbour does not stop the photo task.
+    album_step = (kakao_screen and stage == 'attachment_menu' and action == 'tap'
+                  and 0 <= index < len(labels) and norm(labels[index]) in KAKAO_ALBUM)
+    money_neighbour = ''
+    for kind, pattern in SCREEN_RISKS.items():
+        hits = [label for label in labels if pattern.search(norm(label))]
+        if not hits:
+            continue
+        if album_step and kind == 'financial' and all(norm(hit) in KAKAO_MENU_MONEY for hit in hits):
+            money_neighbour = unicodedata.normalize('NFC', hits[0].strip())
+            continue
+        return stopped(RISK_CODES[kind])
+    if any(earlier_gate.LINK.search(earlier_gate.clean(label)) for label in labels):
+        return stopped(RISK_CODES['message'])
+    # 0.6.2: real pickers label things like '사진 묶어보내기', not only the bare words.
+    photo_picker = any(norm(label) in PHOTO_PICKER_LABELS or '사진' in norm(label) or '앨범' in norm(label)
+                       for label in labels)
     clue = reason_clue(task, raw, labels)
-    if action == 'stop' and kakao_screen and stage == 'photo_picker' and photo_picker:
+    # 0.6.2: the stage alone is enough for this stop, which only asks the user to pick a photo.
+    if action == 'stop' and kakao_screen and stage == 'photo_picker':
         return add_model_explanation(stopped('choose_photo'), raw, clue=clue)
     # 0.6.1: on a screen where the task cannot continue, say so instead of guiding
     # to a title or to an unlabeled back arrow.
@@ -248,13 +272,15 @@ def assess(task, context, raw):
     kakao_attach = kakao_photo and stage == 'chat' and target in KAKAO_ATTACH
     # '보내기' is ambiguous on its own. Require the photo picker with a selected image
     # and another recognizable control in the same image.
-    kakao_send = (kakao_photo and stage == 'photo_selected' and target_key in KAKAO_SEND
-                  and photo_picker)
+    # 0.6.2: '1 전송' is the same button with a count, so it needs the same evidence
+    # and the same recipient check as '전송'.
+    send_label = bool(KAKAO_SEND_LABEL.fullmatch(target_key))
+    kakao_send = (kakao_photo and stage == 'photo_selected' and send_label and photo_picker)
     if not kakao_attach and (
         not SAFE_LABEL.fullmatch(target) or UNNATURAL.search(target_key)
         or not re.search('[가-힣A-Za-z]', target) or len(re.findall(r'\d', target)) > 3
         or (WEAK.fullmatch(target_key) and not kakao_send)
-        or (target_key == '전송' and not kakao_send) or SENSITIVE.search(target_key)
+        or (send_label and not kakao_send) or SENSITIVE.search(target_key)
         or target_key.count('/') > 1
     ):
         return target_missing
@@ -270,12 +296,9 @@ def assess(task, context, raw):
         return stopped('gate_stop')
     zone = raw.get('target_zone')
     location = TARGET_LOCATIONS.get(zone, '') if isinstance(zone, str) else ''
-    location_prefix = f'{location}에 있는 ' if location else ''
     target_kind = 'icon' if kakao_attach else 'text'
-    target_noun = '버튼' if kakao_attach or kakao_send else '항목'
-    guide_text = f'{location_prefix}‘{target}’ {target_noun}을 {ACTIONS[action]}'
-    if kakao_send:
-        guide_text = f'받는 사람과 고른 사진이 맞으면 {guide_text}'
+    caution = f'‘{money_neighbour}’은 누르지 마세요.' if money_neighbour else ''
+    guide_text = compose(target, ACTIONS[action], location, target_kind, kakao_send, caution)
     clue = reason_clue(task, raw, labels, target)
     evidence = f'사진에 ‘{target}’ 표시가 보여요.'
     if clue:
@@ -283,6 +306,45 @@ def assess(task, context, raw):
     return add_model_explanation({
         'outcome': 'guide', 'target': target, 'target_kind': target_kind,
         'check_recipient': kakao_send, 'instruction': ACTIONS[action],
-        'location': location, 'guide_text': guide_text, 'speech': guide_text,
+        'location': location, 'caution': caution, 'guide_text': guide_text, 'speech': guide_text,
         'explanation': evidence, 'explanation_source': 'model_evidence',
     }, raw, target=target, clue=clue)
+
+
+def compose(target, instruction, location, target_kind, check_recipient, caution=''):
+    prefix = f'{location}에 있는 ' if location else ''
+    noun = '버튼' if target_kind == 'icon' or check_recipient else '항목'
+    text = f'{prefix}‘{target}’ {noun}을 {instruction}'
+    if check_recipient:
+        text = f'받는 사람과 고른 사진이 맞으면 {text}'
+    return f'{text} {caution}' if caution else text
+
+
+def zone_from_box(box, first_zone=''):
+    """0.6.2: place the target from the second answer's box instead of the first answer's guess.
+
+    The row comes from the box. The column is kept only when both answers agree on it.
+    """
+    if (not isinstance(box, list) or len(box) != 4 or any(type(v) is not int for v in box)
+            or any(not 0 <= v <= 1000 for v in box) or box[0] >= box[2] or box[1] >= box[3]):
+        return ''
+    row = min(2, (box[0] + box[2]) // 2 // 334)
+    col = min(2, (box[1] + box[3]) // 2 // 334)
+    first_col = next((i for line in ZONES for i, name in enumerate(line) if name == first_zone), None)
+    return ZONES[row][col if col == first_col else 1]
+
+
+def confirm(result, verdict):
+    """0.6.2: a guide is shown only if a second, separately worded check agrees with it."""
+    if result.get('outcome') != 'guide':
+        return result
+    if not isinstance(verdict, dict) or any(
+            type(verdict.get(name)) is not bool for name in ('target_visible', 'is_control', 'helps_task')):
+        return stopped('second_check_failed')
+    if not (verdict['target_visible'] and verdict['is_control'] and verdict['helps_task']):
+        return stopped('second_check')
+    first_zone = next((name for name, text in TARGET_LOCATIONS.items() if text == result.get('location')), '')
+    location = TARGET_LOCATIONS.get(zone_from_box(verdict.get('box_2d'), first_zone), '')
+    text = compose(result['target'], result['instruction'], location, result['target_kind'],
+                   result['check_recipient'], result.get('caution', ''))
+    return dict(result, location=location, guide_text=text, speech=text)

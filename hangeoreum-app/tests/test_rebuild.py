@@ -22,9 +22,9 @@ sys.path.insert(0, str(ROOT / 'laptop'))
 from api import Server
 from entry import acquire
 from errors import Problem
-from gemini import FIXED_MODEL, Gemini, GUIDE_SCHEMA, normalize_key, transport_code
+from gemini import FIXED_MODEL, Gemini, GUIDE_SCHEMA, VERIFY_SCHEMA, normalize_key, transport_code
 from photos import ASSETS, clean_photo, probe
-from policy import TASKS, assess
+from policy import TASKS, assess, confirm, zone_from_box
 from service import Service
 from storage import Storage
 
@@ -32,6 +32,11 @@ from storage import Storage
 def visible(label='디스플레이', **overrides):
     return dict({'screen_risk': 'normal', 'action': 'tap', 'target_index': 0,
                  'visible_targets': [label], 'certain': True, 'reason': '화면 설정 목록입니다.'}, **overrides)
+
+
+def agreed(**overrides):
+    return dict({'target_visible': True, 'is_control': True, 'helps_task': True,
+                 'box_2d': [790, 40, 860, 960]}, **overrides)
 
 
 def packed(model_response, finish='STOP'):
@@ -64,6 +69,9 @@ class FakeGemini:
         self.guide_problem = None
         self.guide_calls = []
         self.guide_answer = visible()
+        self.verify_calls = []
+        self.verify_problem = None
+        self.verify_answer = agreed()
 
     def check(self, key, image, progress):
         progress('models', None)
@@ -81,6 +89,12 @@ class FakeGemini:
         if self.guide_problem:
             raise self.guide_problem
         return self.guide_answer
+
+    def verify(self, key, model, image, task, target, action):
+        self.verify_calls.append((model, image, task, target, action))
+        if self.verify_problem:
+            raise self.verify_problem
+        return self.verify_answer
 
 
 class GeminiTests(unittest.TestCase):
@@ -202,6 +216,35 @@ class GeminiTests(unittest.TestCase):
         req = opener.calls[0][0]
         self.assertTrue(req.full_url.endswith('/models/gemini-3.5-flash-lite:generateContent'))
         self.assertEqual(json.loads(req.data)['generationConfig']['responseJsonSchema'], GUIDE_SCHEMA)
+
+    def test_guide_and_second_check_try_once_more_only_after_a_503(self):
+        # 0.6.2: Google answered 503 for 8 of 49 requests on 2026-11-23.
+        def refused(status):
+            return error.HTTPError('https://example.invalid', status, '', None, io.BytesIO(b'{}'))
+
+        def ask(opener):
+            return Gemini(opener).guide('example_key_123', FIXED_MODEL, b'image', '글씨 키우기', 'settings')
+
+        self.enterContext(patch('gemini.RETRY_PAUSE', 0.01))
+        opener = FakeOpen(refused(503), packed(visible()))
+        self.assertEqual(ask(opener), visible())
+        self.assertEqual(len(opener.calls), 2)
+        for replies, code, sent in (((refused(503), refused(503), packed(visible())), 'ai_service', 2),
+                                    ((refused(429), packed(visible())), 'quota', 1)):
+            with self.subTest(code=code):
+                opener = FakeOpen(*replies)
+                with self.assertRaises(Problem) as caught:
+                    ask(opener)
+                self.assertEqual(caught.exception.code, code)
+                self.assertEqual(len(opener.calls), sent)
+        opener = FakeOpen(refused(503), packed(agreed()))
+        out = Gemini(opener).verify('example_key_123', FIXED_MODEL, b'image', '글씨 키우기', '디스플레이', 'tap')
+        self.assertEqual(out, agreed())
+        self.assertEqual(len(opener.calls), 2)
+        sent = json.loads(opener.calls[1][0].data)
+        self.assertEqual(sent['generationConfig']['responseJsonSchema'], VERIFY_SCHEMA)
+        self.assertIn('"proposed_target": "디스플레이"', sent['contents'][0]['parts'][0]['text'])
+        self.assertTrue(opener.calls[1][0].full_url.endswith('/models/gemini-3.5-flash-lite:generateContent'))
 
     def test_guide_rejects_other_models_before_sending_a_photo(self):
         opener = FakeOpen()
@@ -328,6 +371,73 @@ class PolicyTests(unittest.TestCase):
                                 reason='글자 크기를 바꾸는 메뉴입니다.', **extra)
                 result = assess(TASKS['T002'], 'settings', model)
                 self.assertEqual((result['outcome'], result['target']), ('guide', '디스플레이 크기 및 텍스트'))
+
+    def test_second_check_stops_a_guide_and_places_the_target_from_its_box(self):
+        # 0.6.2: the first answer called a row near the bottom 'center' (2026-11-23).
+        guide = assess(TASKS['T002'], 'settings', visible('디스플레이 및 터치', target_zone='center'))
+        self.assertEqual(guide['location'], '화면 가운데')
+        shown = confirm(guide, agreed())
+        self.assertEqual((shown['outcome'], shown['location']), ('guide', '화면 아래쪽'))
+        self.assertEqual(shown['guide_text'], '화면 아래쪽에 있는 ‘디스플레이 및 터치’ 항목을 한 번 눌러 주세요.')
+        self.assertEqual(shown['speech'], shown['guide_text'])
+        for verdict, code in [
+            (agreed(helps_task=False), 'second_check'), (agreed(target_visible=False), 'second_check'),
+            (agreed(is_control=False), 'second_check'), (None, 'second_check_failed'),
+            ({'target_visible': True}, 'second_check_failed'), (agreed(helps_task='yes'), 'second_check_failed'),
+        ]:
+            with self.subTest(verdict=verdict):
+                result = confirm(guide, verdict)
+                self.assertEqual((result['outcome'], result['reason_code']), ('stop', code))
+                self.assertNotIn('guide_text', result)
+        for box in ([], [0, 0, 0, 0], [900, 10, 800, 20], [1, 2, 3], ['a', 1, 2, 3], [0, 0, 2000, 10], None):
+            with self.subTest(box=box):
+                shown = confirm(guide, agreed(box_2d=box))
+                self.assertEqual((shown['outcome'], shown['location']), ('guide', ''))
+                self.assertEqual(shown['guide_text'], '‘디스플레이 및 터치’ 항목을 한 번 눌러 주세요.')
+        self.assertEqual(zone_from_box([950, 25, 985, 110], 'bottom_left'), 'bottom_left')
+        self.assertEqual(zone_from_box([950, 25, 985, 110], 'center'), 'bottom')
+        self.assertEqual(zone_from_box([70, 600, 100, 990], 'top_right'), 'top_right')
+        self.assertEqual(zone_from_box([400, 20, 480, 300], 'unknown'), 'center')
+        stop = assess(TASKS['T002'], 'settings', visible(action='stop', target_index=-1, certain=False))
+        self.assertIs(confirm(stop, None), stop)
+
+    def test_kakao_real_layout_album_beside_money_send_with_count_and_picker(self):
+        # 0.6.2: label lists recorded from Gemini 3.5 Flash-Lite on mock KakaoTalk-style screens (2026-11-23).
+        menu = ['앨범', '카메라', '선물하기', '통화하기', '송금', '예약 메시지', '일정', '지도', '캡처',
+                '음성메시지', '연락처', '파일']
+        album = dict(visible_targets=menu, target_index=0, kakao_photo_stage='attachment_menu',
+                     reason='사진을 보내기 위해 앨범 메뉴를 선택합니다.')
+        step = assess(TASKS['T001'], 'general', visible(**album))
+        self.assertEqual((step['outcome'], step['target']), ('guide', '앨범'))
+        self.assertTrue(step['guide_text'].endswith('‘앨범’ 항목을 한 번 눌러 주세요. ‘송금’은 누르지 마세요.'))
+        for change, task in (
+            ({'target_index': 4}, 'T001'),                       # the money button itself
+            ({}, 'T004'),                                        # another task
+            ({'kakao_photo_stage': 'chat'}, 'T001'),             # not the attachment menu
+            ({'visible_targets': [*menu, '결제']}, 'T001'),      # a second money label
+            ({'action': 'long_press'}, 'T001'),
+        ):
+            with self.subTest(change=change, task=task):
+                result = assess(TASKS[task], 'general', visible(**{**album, **change}))
+                self.assertEqual((result['outcome'], result['reason_code']), ('stop', 'risky_money'))
+        picker = ['최근 항목', '전체', '사진 묶어보내기', '1 전송']
+        chosen = dict(visible_targets=picker, target_index=3, kakao_photo_stage='photo_selected')
+        send = assess(TASKS['T001'], 'general', visible(**chosen))
+        self.assertEqual((send['outcome'], send['target'], send['check_recipient']), ('guide', '1 전송', True))
+        self.assertTrue(send['guide_text'].startswith('받는 사람과 고른 사진이 맞으면 '))
+        for change, task in (({'kakao_photo_stage': 'photo_picker'}, 'T001'), ({'kakao_photo_stage': 'chat'}, 'T001'),
+                             ({'kakao_photo_stage': 'other'}, 'T001'), ({}, 'T004'),
+                             ({'visible_targets': ['1 전송', '확인']}, 'T001')):
+            with self.subTest(change=change, task=task):
+                answer = visible(**{**chosen, **change})
+                if 'visible_targets' in change:
+                    answer['target_index'] = 0
+                result = assess(TASKS[task], 'general', answer)
+                self.assertEqual((result['outcome'], result['reason_code']), ('stop', 'target_missing'))
+        choose = assess(TASKS['T001'], 'general', visible(
+            visible_targets=['최근 항목', '전체', '전송'], target_index=-1, action='stop',
+            kakao_photo_stage='photo_picker', reason='보낼 사진을 사용자가 직접 선택해야 합니다.'))
+        self.assertEqual((choose['outcome'], choose['reason_code']), ('stop', 'choose_photo'))
 
     def test_kakao_steps_follow_the_screen_and_confirm_recipient(self):
         examples = [
@@ -641,6 +751,42 @@ class FlowTests(unittest.TestCase):
         self.assertEqual(len(records), 1)
         for field in ('target', 'photo', 'instruction', 'reason', 'visible_targets', 'guide_text', 'location', 'explanation'):
             self.assertNotIn(field, records[0])
+
+    def test_live_guide_needs_the_second_check_and_practice_skips_it(self):
+        self.ready()
+        status, reply = self.request('/api/guide', self.data())
+        self.assertEqual((status, reply['outcome'], reply['location']), (200, 'guide', '화면 아래쪽'))
+        self.assertNotIn('caution', reply)
+        self.assertEqual(len(self.fake.verify_calls), 1)
+        model, image, task, target, action = self.fake.verify_calls[0]
+        self.assertEqual((task, target, action), ('글씨 키우기', '디스플레이', 'tap'))
+        self.assertEqual(image, self.fake.guide_calls[0][2])
+        spoken = self.request('/api/speak', {'guide_id': reply['guide_id'], 'session': reply['session']})[1]
+        self.assertEqual(spoken['text'], reply['guide_text'])
+
+        self.fake.verify_answer = agreed(helps_task=False)
+        status, reply = self.request('/api/guide', self.data())
+        self.assertEqual((status, reply['outcome'], reply['reason_code']), (200, 'stop', 'second_check'))
+        self.assertNotIn('target', reply)
+        self.assertEqual(self.request('/api/speak', {'guide_id': reply['guide_id'],
+                                                     'session': reply['session']})[0], 404)
+
+        self.fake.verify_problem = Problem('quota', 502, stage='guide', model=FIXED_MODEL)
+        status, reply = self.request('/api/guide', self.data())
+        self.assertEqual((status, reply['outcome'], reply['reason_code']), (200, 'stop', 'second_check_failed'))
+        self.assertEqual(self.service.health()['diagnostic']['code'], 'quota')
+        self.fake.verify_problem, self.fake.verify_answer = None, agreed()
+        self.assertEqual(self.request('/api/guide', self.data())[1]['outcome'], 'guide')
+        self.assertIsNone(self.service.health()['diagnostic'])
+        records = self.request('/api/records?source=model_test')[1]['records']
+        self.assertEqual([row['reason_code'] for row in records if row['outcome'] == 'stop'].count('second_check'), 1)
+
+        asked = len(self.fake.verify_calls)
+        self.fake.guide_answer = visible(action='stop', target_index=-1, certain=False)
+        self.assertEqual(self.request('/api/guide', self.data())[1]['outcome'], 'stop')
+        self.service.set_mode('practice')
+        self.assertEqual(self.request('/api/guide', self.data())[1]['outcome'], 'guide')
+        self.assertEqual(len(self.fake.verify_calls), asked)
 
     def test_live_explanation_is_model_text_for_every_photo_task(self):
         self.ready()

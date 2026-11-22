@@ -12,7 +12,7 @@ from dataclasses import dataclass
 from errors import MESSAGES, Problem
 from gemini import Gemini, normalize_key
 from photos import MAX_IMAGE, clean_photo, practice_answer, probe
-from policy import CONTEXTS, TASKS, assess, custom_task, preflight, stopped
+from policy import CONTEXTS, TASKS, assess, confirm, custom_task, preflight, stopped
 from storage import token_hash
 
 RID = re.compile(r'[a-f0-9]{32}')
@@ -286,12 +286,26 @@ class Service:
                     raw_answer = None
             if result is None:
                 result = assess(task, context, raw_answer)
+                # 0.6.2: a real AI guide is shown only after a second, separately worded check.
+                # Practice answers are prepared in advance and skip it.
+                if state.mode == 'live' and result.get('outcome') == 'guide':
+                    try:
+                        verdict = self.gemini.verify(state.key, state.model, prepared, task['name'],
+                                                     result['target'], raw_answer['action'])
+                    except Problem as exc:
+                        verdict = None
+                        with self.lock:
+                            self.require_session(request)
+                            self.diagnostic = exc.payload()
+                    result = confirm(result, verdict)
+        result.pop('caution', None)
         speech = result.pop('speech', None)
         with self.lock:
             self.require_session(request)
             if not self.storage.allowed(owner):
                 raise Problem('auth', 401)
-            if state.mode == 'live' and source == 'model_test' and result.get('reason_code') not in STOPS:
+            if (state.mode == 'live' and source == 'model_test'
+                    and result.get('reason_code') not in STOPS | {'second_check_failed'}):
                 self.diagnostic = None
             record = self.storage.save(source, owner, rid, {
                 'kind': 'use', 'task_id': task['id'], 'outcome': result['outcome'],
