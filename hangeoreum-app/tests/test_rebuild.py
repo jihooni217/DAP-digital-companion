@@ -129,17 +129,33 @@ class GeminiTests(unittest.TestCase):
         self.assertEqual(payload['generationConfig']['thinkingConfig']['thinkingLevel'], 'MINIMAL')
 
     def test_ai_check_errors_do_not_try_another_model(self):
-        for status, code in ((403, 'key_permission'), (404, 'model_unavailable'),
-                             (429, 'quota'), (503, 'ai_service'), (504, 'ai_timeout')):
+        # 0.6.4: a 503 is sent once more to the SAME model. Every other error still ends at once.
+        self.enterContext(patch('gemini.RETRY_PAUSE', 0.01))
+        for status, code, sent in ((403, 'key_permission', 1), (404, 'model_unavailable', 1),
+                                   (429, 'quota', 1), (503, 'ai_service', 2), (504, 'ai_timeout', 1)):
             with self.subTest(status=status):
-                response = error.HTTPError('https://example.invalid', status, '', None, io.BytesIO(b'{}'))
-                opener = FakeOpen(response)
+                def refused():
+                    return error.HTTPError('https://example.invalid', status, '', None, io.BytesIO(b'{}'))
+                opener = FakeOpen(refused(), refused())
                 with self.assertRaises(Problem) as caught:
                     Gemini(opener).check('example_key_123', probe(), lambda *_: None)
                 self.assertEqual(caught.exception.code, code)
                 self.assertEqual(caught.exception.stage, 'image')
                 self.assertEqual(caught.exception.model, FIXED_MODEL)
-                self.assertEqual(len(opener.calls), 1)
+                self.assertEqual(len(opener.calls), sent)
+                for req, _ in opener.calls:
+                    self.assertTrue(req.full_url.endswith('/models/gemini-3.5-flash-lite:generateContent'))
+
+    def test_ai_check_passes_when_the_second_try_after_a_503_answers(self):
+        self.enterContext(patch('gemini.RETRY_PAUSE', 0.01))
+        photo = probe()
+        busy = error.HTTPError('https://example.invalid', 503, '', None, io.BytesIO(b'{}'))
+        opener = FakeOpen(busy, packed({'color': photo.color, 'shapes': photo.count}))
+        stages = []
+        model = Gemini(opener).check('example_key_123', photo, lambda *args: stages.append(args))
+        self.assertEqual(model, FIXED_MODEL)
+        self.assertEqual(stages, [('image', FIXED_MODEL)])
+        self.assertEqual(len(opener.calls), 2)
 
     def test_ai_check_rejects_wrong_image_answer(self):
         provider = Gemini(FakeOpen(packed({'color': 'black', 'shapes': 50})))
@@ -346,6 +362,50 @@ class PolicyTests(unittest.TestCase):
                 model = visible(label, action='done', target_index=0, reason_clue_index=0)
                 result = assess(TASKS['T005'], 'settings', model)
                 self.assertEqual((result['outcome'], result['reason_code']), ('stop', 'uncertain'))
+
+    def test_a_slider_is_guided_by_its_label_with_increase_or_decrease(self):
+        # 0.6.4: on the text size page the model used to say "tap ‘글꼴 크기’", which does nothing.
+        labels = ['글꼴 크기', '디스플레이 크기', '텍스트 굵게 표시']
+        up = assess(TASKS['T002'], 'settings', visible(visible_targets=labels, target_index=0, action='increase',
+                                                         target_zone='center', reason='글꼴 크기를 키우는 막대입니다.'))
+        self.assertEqual((up['outcome'], up['target'], up['target_kind']), ('guide', '글꼴 크기', 'text'))
+        self.assertEqual(up['guide_text'], '화면 가운데에 있는 ‘글꼴 크기’ 항목을 + 단추나 막대로 한 칸 키워 주세요.')
+        down = assess(TASKS['T002'], 'settings', visible(visible_targets=labels, target_index=0, action='decrease'))
+        self.assertTrue(down['guide_text'].endswith('‘글꼴 크기’ 항목을 - 단추나 막대로 한 칸 줄여 주세요.'))
+        shown = confirm(up, agreed(box_2d=[590, 70, 640, 430]))
+        self.assertEqual(shown['guide_text'], '화면 가운데에 있는 ‘글꼴 크기’ 항목을 + 단추나 막대로 한 칸 키워 주세요.')
+        self.assertIn('increase', GUIDE_SCHEMA['properties']['action']['enum'])
+        self.assertIn('decrease', GUIDE_SCHEMA['properties']['action']['enum'])
+        # The safety rules still come first: a money or password label on the screen stops it.
+        for extra, code in (('결제', 'risky_money'), ('비밀번호', 'risky_private')):
+            with self.subTest(extra=extra):
+                result = assess(TASKS['T002'], 'settings', visible(visible_targets=[*labels, extra], target_index=0,
+                                                                     action='increase'))
+                self.assertEqual((result['outcome'], result['reason_code']), ('stop', code))
+        # KakaoTalk's send and attach buttons are never "increased".
+        send = assess(TASKS['T001'], 'general', visible(visible_targets=['사진 묶어보내기', '1 전송'], target_index=1,
+                                                         action='increase', kakao_photo_stage='photo_selected'))
+        self.assertEqual((send['outcome'], send['reason_code']), ('stop', 'target_missing'))
+
+    def test_a_permission_dialog_stops_with_its_own_words(self):
+        # 0.6.4: before, the model called it 'authentication' and the user read a password warning.
+        said = assess(TASKS['T003'], 'general', visible(visible_targets=['Allow', "Don't allow"], target_index=-1,
+                                                         action='stop', screen_risk='permission',
+                                                         reason='권한 요청 팝업이 표시되어 중단합니다.'))
+        self.assertEqual((said['outcome'], said['reason_code']), ('stop', 'permission_prompt'))
+        self.assertIn('권한', said['explanation'])
+        self.assertNotIn('비밀번호', said['message'] + said['explanation'])
+        self.assertIn('permission', GUIDE_SCHEMA['properties']['screen_risk']['enum'])
+        # The model missed it, but an allow button sits next to a deny button.
+        for labels in (['허용', '허용 안함'], ['앱 사용 중에만 허용', '이번만 허용', '허용 안함'], ['Allow', 'Don’t allow']):
+            with self.subTest(labels=labels):
+                result = assess(TASKS['T003'], 'general', visible(visible_targets=['연락처', *labels], target_index=0))
+                self.assertEqual((result['outcome'], result['reason_code']), ('stop', 'permission_prompt'))
+        # One of the two alone is an ordinary screen (for example a settings row named 허용).
+        for labels in (['알림 허용', '소리'], ['허용', '소리'], ['거부', '소리']):
+            with self.subTest(labels=labels):
+                result = assess(TASKS['T003'], 'general', visible(visible_targets=['연락처', *labels], target_index=0))
+                self.assertEqual(result['outcome'], 'guide')
 
     def test_a_stop_that_says_not_here_in_other_words_is_also_wrong_screen(self):
         # 0.6.3: reasons recorded from Gemini 3.5 Flash-Lite on 2026-11-23. Before, the last two

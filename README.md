@@ -4,7 +4,7 @@
 
 대구대학교 2026-2학기 문제해결형 답(DAP) / AI·디지털 영역 · 지도교수 (컴퓨터소프트웨어)
 
-**시제품은 두 단계다.** 웹 시제품(`prototype/`, 태그 `web-prototype`)이 초기 버전이고, 이를 안드로이드 앱과 윈도우 프로그램으로 발전시킨 것이 `hangeoreum-app/` (태그 `app-0.5.2` ~ `app-0.6.3`)이다. 버전별 차이와 실행 방법은 [hangeoreum-app/README.md](hangeoreum-app/README.md)에 있다. 아래 안내는 웹 시제품 기준이다.
+**시제품은 두 단계다.** 웹 시제품(`prototype/`, 태그 `web-prototype`)이 초기 버전이고, 이를 안드로이드 앱과 윈도우 프로그램으로 발전시킨 것이 `hangeoreum-app/` (태그 `app-0.5.2` 부터, 버전마다 하나)이다. 버전별 차이와 실행 방법은 [hangeoreum-app/README.md](hangeoreum-app/README.md)에 있다. 아래 안내는 웹 시제품 기준이다.
 
 ---
 

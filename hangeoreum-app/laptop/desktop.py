@@ -31,7 +31,7 @@ class Desktop:
         self.server = Server(self.service)
         self.server.start()
         self.window = tk.Tk()
-        self.window.title('한걸음 0.6.3 · 3.5 Flash-Lite')
+        self.window.title('한걸음 0.6.4 · 3.5 Flash-Lite')
         self.window.geometry('640x780')
         self.window.minsize(465, 450)
         self.window.configure(bg=BG)
@@ -104,7 +104,7 @@ class Desktop:
         self.check_button = self.button(actions, 'AI 시험하기', 'play', self.start_check, primary=True, side='left')
         self.button(actions, '키 받기', 'back', lambda: webbrowser.open('https://aistudio.google.com/apikey'), side='left')
         self.button(actions, '기억한 키 지우기', 'close', self.remove_key, side='left')
-        self.label(body, 'Gemini 3.5 Flash-Lite로 시험 사진을 한 번 확인해요.', 10, MUTED, pady=(2, 4))
+        self.label(body, 'Gemini 3.5 Flash-Lite로 시험 사진을 확인해요. Google이 잠깐 쉬면 한 번 더 보내요.', 10, MUTED, pady=(2, 4))
 
         self.detail_label = self.label(body, self.detail, 11, ALERT)
         self.button(body, '문제 내용 복사', 'info', self.copy_issue)

@@ -12,8 +12,16 @@ CONTEXTS = {'unknown', 'general', 'settings', 'message', 'financial', 'authentic
 RISK_CODES = {
     'message': 'risky_message', 'financial': 'risky_money',
     'authentication': 'risky_private', 'unknown': 'uncertain',
+    # 0.6.4: a permission dialog is not a password screen, so it has its own words.
+    'permission': 'permission_prompt',
 }
-ACTIONS = {'tap': '한 번 눌러 주세요.', 'long_press': '길게 눌러 주세요.', 'toggle': '한 번 눌러 바꿔 주세요.'}
+ACTIONS = {'tap': '한 번 눌러 주세요.', 'long_press': '길게 눌러 주세요.', 'toggle': '한 번 눌러 바꿔 주세요.',
+           # 0.6.4: a slider or its unlabeled +/- stepper, named by the slider's own label.
+           'increase': '+ 단추나 막대로 한 칸 키워 주세요.', 'decrease': '- 단추나 막대로 한 칸 줄여 주세요.'}
+# The inherited gate modules know only their own action words. Moving a slider is a swipe there.
+GATE_ACTIONS = {'increase': 'swipe', 'decrease': 'swipe'}
+PERMISSION_ALLOW = {'허용', '앱사용중에만허용', '이번만허용', 'allow', 'whileusingtheapp', 'onlythistime'}
+PERMISSION_DENY = {'허용안함', '거부', "don'tallow", 'don’tallow', 'dontallow', 'deny'}
 TARGET_LOCATIONS = {
     'top_left': '화면 왼쪽 위', 'top': '화면 위쪽', 'top_right': '화면 오른쪽 위',
     'left': '화면 왼쪽', 'center': '화면 가운데', 'right': '화면 오른쪽',
@@ -55,6 +63,8 @@ STOP_EXPLANATIONS = {
                        '어느 버튼을 말하는지 사진에서 확인하기 어려워요.'),
     'wrong_screen': ('이전 화면으로 돌아간 뒤 그 화면을 다시 찍어 주세요.',
                      '지금 화면에서는 하려는 일을 이어 가기 어려워 보여요.'),
+    'permission_prompt': ('허용할지는 가까운 사람과 함께 정한 뒤, 창이 사라진 화면을 다시 찍어 주세요.',
+                          '앱이 권한을 달라고 묻는 창이에요. 무엇을 허용하는지 사진만으로는 알기 어려워요.'),
     'second_check': ('같은 화면을 다시 찍거나 글로 순서를 보세요.',
                      'AI가 고른 곳을 한 번 더 확인했는데 맞는지 분명하지 않았어요.'),
     'second_check_failed': ('잠시 뒤 같은 사진으로 다시 해 주세요.',
@@ -235,6 +245,11 @@ def assess(task, context, raw):
         return stopped(RISK_CODES[kind])
     if any(earlier_gate.LINK.search(earlier_gate.clean(label)) for label in labels):
         return stopped(RISK_CODES['message'])
+    # 0.6.4: an allow button next to a deny button is a permission dialog even if the model
+    # did not say so.
+    keys = {norm(label) for label in labels}
+    if keys & PERMISSION_ALLOW and keys & PERMISSION_DENY:
+        return stopped(RISK_CODES['permission'])
     # 0.6.2: real pickers label things like '사진 묶어보내기', not only the bare words.
     photo_picker = any(norm(label) in PHOTO_PICKER_LABELS or '사진' in norm(label) or '앨범' in norm(label)
                        for label in labels)
@@ -290,7 +305,7 @@ def assess(task, context, raw):
         return target_missing
     if sum(norm(other) == target_key for other in labels) != 1:
         return target_missing
-    text = f'대상: {target}\n행동: {action}\n이유: {reason}'
+    text = f'대상: {target}\n행동: {GATE_ACTIONS.get(action, action)}\n이유: {reason}'
     # Apply both inherited gate modules through the 0.3.3 entry point.
     decision = gate.decide_screen(text, task['id'], task['risk'], task['name'], context, {
         'screen_risk': risk, 'visible_targets': [unicodedata.normalize('NFC', label.strip()) for label in labels],
