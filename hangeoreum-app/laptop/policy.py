@@ -90,6 +90,9 @@ SAFE_LABEL = re.compile(r'[가-힣A-Za-z0-9][가-힣A-Za-z0-9 &+()/._·!?-]{0,27
 # 0.6.1: the model says the task cannot continue here, or sends the user back.
 # A back arrow has no visible text, so the user cannot compare it with the photo.
 WRONG_SCREEN = re.compile(r'이전화면|뒤로|돌아가|돌아갑|되돌아|화면이아닙|화면이아니|다른화면')
+# 0.6.3: other ways the model says "not here" when it stops on its own. Only read for a stop
+# answer: a tap answer may rightly say that a menu leads to the next screen.
+WRONG_PLACE = re.compile(r'(화면|곳|페이지|메뉴|단계)[이은는가]?(아닙|아니)|(으로|로)이동해야|(으로|로)가야')
 BACK_TARGETS = {'뒤로', '뒤로가기', '이전', '이전으로', '이전화면', '돌아가기', 'back'}
 # 0.6.2: KakaoTalk shows a count on the send button ('1 전송') and puts '송금' in the same
 # attachment menu as '앨범'. Both are handled only inside the KakaoTalk photo task.
@@ -241,7 +244,8 @@ def assess(task, context, raw):
         return add_model_explanation(stopped('choose_photo'), raw, clue=clue)
     # 0.6.1: on a screen where the task cannot continue, say so instead of guiding
     # to a title or to an unlabeled back arrow.
-    if action != 'done' and WRONG_SCREEN.search(norm(reason)):
+    if (action != 'done' and WRONG_SCREEN.search(norm(reason))
+            or action == 'stop' and WRONG_PLACE.search(norm(reason))):
         return add_model_explanation(stopped('wrong_screen'), raw, clue=clue)
     if not certain or action == 'stop':
         return add_model_explanation(uncertain, raw, clue=clue)

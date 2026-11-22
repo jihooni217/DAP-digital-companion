@@ -347,6 +347,31 @@ class PolicyTests(unittest.TestCase):
                 result = assess(TASKS['T005'], 'settings', model)
                 self.assertEqual((result['outcome'], result['reason_code']), ('stop', 'uncertain'))
 
+    def test_a_stop_that_says_not_here_in_other_words_is_also_wrong_screen(self):
+        # 0.6.3: reasons recorded from Gemini 3.5 Flash-Lite on 2026-11-23. Before, the last two
+        # got the general "take the photo again" message.
+        labels = ['인터넷', 'SIM', '비행기 모드', '핫스팟 및 테더링']
+        for reason in ('현재 화면은 네트워크 설정 화면으로 글씨 키우기 설정 화면이 아닙니다.',
+                       '글씨 키우기를 설정하려면 디스플레이 메뉴로 이동해야 합니다.',
+                       '이 화면은 앱 설치를 진행하는 곳이 아닙니다.'):
+            with self.subTest(reason=reason):
+                model = visible(visible_targets=labels, target_index=-1, action='stop', reason=reason)
+                result = assess(TASKS['T002'], 'settings', model)
+                self.assertEqual((result['outcome'], result['reason_code']), ('stop', 'wrong_screen'))
+        # A stop for another reason keeps the general message.
+        for reason in ('글자가 흐려서 버튼을 읽기 어렵습니다.', '어느 항목인지 확실하지 않습니다.'):
+            with self.subTest(reason=reason):
+                model = visible(visible_targets=labels, target_index=-1, action='stop', certain=False, reason=reason)
+                result = assess(TASKS['T002'], 'settings', model)
+                self.assertEqual((result['outcome'], result['reason_code']), ('stop', 'uncertain'))
+        # A tap answer may say that a menu leads on. That is a guide, not a wrong screen.
+        home = ['네트워크 및 인터넷', '연결된 기기', '디스플레이 및 터치']
+        for task, index, reason in (('T005', 0, '와이파이 설정을 위해 네트워크 및 인터넷 메뉴로 이동해야 합니다.'),
+                                    ('T002', 2, '글씨 크기는 디스플레이 메뉴로 가야 바꿀 수 있습니다.')):
+            with self.subTest(reason=reason):
+                result = assess(TASKS[task], 'settings', visible(visible_targets=home, target_index=index, reason=reason))
+                self.assertEqual((result['outcome'], result['target']), ('guide', home[index]))
+
     def test_wrong_screen_stops_instead_of_guiding_to_a_title_or_back_arrow(self):
         # 0.6.1: answers recorded from Gemini 3.5 Flash-Lite for the Wi-Fi task on a display page.
         labels = ['디스플레이 및 터치', '밝기 수준', '잠금 화면', '디스플레이 크기 및 텍스트']
