@@ -5,6 +5,9 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
+# The Windows launcher reserves this code for errors already shown by entry.py.
+REPORTED_ERROR = 20
+
 
 def root_directory():
     if os.name == 'nt':
@@ -51,13 +54,13 @@ def main():
             Desktop(root).run()
     except Problem as exc:
         alert('한 걸음 시작', exc.payload()['message'], exc.code)
-        return 1
     except OSError:
         alert('한 걸음 시작', '폴더를 모두 풀고 저장 공간과 권한을 확인해 주세요.', 'storage')
-        return 1
     except Exception:
         alert('한 걸음 시작', 'ZIP을 새 폴더에 모두 풀고 다시 열어 주세요.', 'startup')
-        return 1
+    else:
+        return 0
+    return REPORTED_ERROR
 
 
 if __name__ == '__main__':

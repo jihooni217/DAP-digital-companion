@@ -6,14 +6,13 @@ import re
 import socket
 import ssl
 import threading
-import time
-from urllib import error, parse, request
+from urllib import error, request
 
 from errors import Problem
 from policy import TARGET_LOCATIONS
 
 BASE = 'https://generativelanguage.googleapis.com/v1beta/'
-MODEL_NAME = re.compile(r'models/[a-z0-9][a-z0-9._-]{0,95}', re.ASCII)
+FIXED_MODEL = 'models/gemini-3.5-flash-lite'
 KEY = re.compile(r'[!-~]{1,4096}', re.ASCII)
 CLIPBOARD_MARKS = str.maketrans('', '', '\ufeff\u200b\u200c\u200d\u200e\u200f\u2060')
 KEY_QUOTES = {"'": "'", '"': '"', '‘': '’', '“': '”', '`': '`'}
@@ -29,14 +28,7 @@ def normalize_key(value):
     if not KEY.fullmatch(key) or '://' in key:
         raise Problem('key_format', stage='key')
     return key
-MODEL_PAGE_LIMIT = 3
-CHECK_SECONDS = 110
-PROBE_ATTEMPT_SECONDS = 40
-PROBE_FALLBACK_ERRORS = {'ai_timeout', 'ai_service', 'model_unavailable'}
-PROBE_THINKING = {
-    'gemini-3.5-flash': 'minimal', 'gemini-3.5-flash-lite': 'minimal',
-    'gemini-3.6-flash': 'minimal', 'gemini-3.7-flash': 'low', 'gemini-3.8-flash': 'low',
-}
+PROBE_SECONDS = 40
 GUIDE_SECONDS = 35
 
 GUIDE_SCHEMA = {
@@ -143,8 +135,7 @@ def http_code(status, body, stage):
         return 'quota'
     if status in {408, 504}:
         return 'ai_timeout'
-    if stage != 'models' and (status == 404 or (
-            status == 400 and ('model does not support' in message or 'not supported for' in message))):
+    if status == 404 or (status == 400 and ('model does not support' in message or 'not supported for' in message)):
         return 'model_unavailable'
     if 500 <= status <= 599:
         return 'ai_service'
@@ -213,46 +204,9 @@ class Gemini:
 
         return self._bounded(fetch, timeout, stage, model)
 
-    def available_models(self, key, deadline):
-        options, token = [], ''
-        for _ in range(MODEL_PAGE_LIMIT):
-            left = deadline - time.monotonic()
-            if left <= 0:
-                raise Problem('ai_timeout', 504, stage='models')
-            query = {'pageSize': 100}
-            if token:
-                query['pageToken'] = token
-            value = self._json(key, 'models?' + parse.urlencode(query), 'models',
-                               timeout=min(10, left))
-            entries = value.get('models', [])
-            if not isinstance(entries, list):
-                raise Problem('ai_response', 502, stage='models')
-            for model in entries:
-                if not isinstance(model, dict):
-                    continue
-                name = model.get('name', '')
-                methods = model.get('supportedGenerationMethods', [])
-                if (isinstance(name, str) and MODEL_NAME.fullmatch(name) and
-                    name.startswith('models/gemini-') and isinstance(methods, list)
-                    and 'generateContent' in methods and not re.search(
-                        r'(^|[-.])(tts|live|audio|image|embedding|robotics|research|exp|preview|computer-use)([-.]|$)', name)):
-                    options.append(name)
-            token = value.get('nextPageToken')
-            if not token or not isinstance(token, str) or len(token) > 2000:
-                break
-        if not options:
-            raise Problem('model_unavailable', 502, stage='models')
-
-        def rank(name):
-            version = re.search(r'gemini-(\d+)(?:\.(\d+))?', name)
-            major, minor = (int(version[1]), int(version[2] or 0)) if version else (0, 0)
-            return ('flash' in name, '-latest' not in name, major, minor, 'lite' in name, name)
-
-        return sorted(set(options), key=rank, reverse=True)
-
     def _generate(self, key, model, image, mime, prompt, schema, stage, timeout):
-        if not MODEL_NAME.fullmatch(model):
-            raise Problem('model_unavailable', 502, stage=stage)
+        if model != FIXED_MODEL:
+            raise Problem('model_unavailable', 502, stage=stage, model=FIXED_MODEL)
         payload = {
             'contents': [{'role': 'user', 'parts': [
                 {'text': prompt},
@@ -264,9 +218,7 @@ class Gemini:
             },
         }
         if stage == 'image':
-            thinking = PROBE_THINKING.get(model.removeprefix('models/'))
-            if thinking:
-                payload['generationConfig']['thinkingConfig'] = {'thinkingLevel': thinking.upper()}
+            payload['generationConfig']['thinkingConfig'] = {'thinkingLevel': 'MINIMAL'}
         result = self._json(key, model + ':generateContent', stage, model, payload, timeout)
         try:
             if result.get('promptFeedback', {}).get('blockReason'):
@@ -288,30 +240,14 @@ class Gemini:
 
     def check(self, key, image, progress):
         key = normalize_key(key)
-        deadline = time.monotonic() + CHECK_SECONDS
-        progress('models', None)
-        models = self.available_models(key, deadline)
-        first = models[0]
-        flashes = [name for name in models[1:] if 'flash' in name]
-        alternate = next((name for name in flashes if 'flash-lite' in name), flashes[0] if flashes else None)
-        candidates = [first] if alternate is None else [first, alternate]
-        for attempt, model in enumerate(candidates):
-            progress('image' if attempt == 0 else 'image_retry', model)
-            remaining = deadline - time.monotonic()
-            if remaining <= 0:
-                raise Problem('ai_timeout', 504, stage='image', model=model)
-            try:
-                value = self._generate(key, model, image.data, 'image/png',
-                                       'Count the circles and identify their common color in English.',
-                                       PROBE_SCHEMA, 'image', min(PROBE_ATTEMPT_SECONDS, remaining))
-            except Problem as exc:
-                if attempt + 1 < len(candidates) and exc.code in PROBE_FALLBACK_ERRORS:
-                    continue
-                raise
-            if (type(value.get('shapes')) is not int or value['shapes'] != image.count
-                    or str(value.get('color', '')).strip().casefold() != image.color):
-                raise Problem('ai_test_image', 502, stage='image', model=model)
-            return model
+        progress('image', FIXED_MODEL)
+        value = self._generate(key, FIXED_MODEL, image.data, 'image/png',
+                               'Count the circles and identify their common color in English.',
+                               PROBE_SCHEMA, 'image', PROBE_SECONDS)
+        if (type(value.get('shapes')) is not int or value['shapes'] != image.count
+                or str(value.get('color', '')).strip().casefold() != image.color):
+            raise Problem('ai_test_image', 502, stage='image', model=FIXED_MODEL)
+        return FIXED_MODEL
 
     def guide(self, key, model, image, task, context, timeout=GUIDE_SECONDS):
         hint = json.dumps({'task': task, 'screen_type_chosen_by_user': context}, ensure_ascii=False)

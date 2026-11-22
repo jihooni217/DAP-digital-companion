@@ -102,12 +102,12 @@ class Service:
     def start_check(self):
         with self.lock:
             if not self.key:
-                raise Problem('key_missing', stage='models')
+                raise Problem('key_missing', stage='key')
             if self.checked == 'checking':
                 return
             self.check_serial += 1
             ticket, key = self.check_serial, self.key
-            self.checked, self.model, self.stage, self.diagnostic = 'checking', None, 'models', None
+            self.checked, self.model, self.stage, self.diagnostic = 'checking', None, 'image', None
             self.revision += 1
             self.guide_cache.clear()
         threading.Thread(target=self._check, args=(key, ticket), daemon=True).start()

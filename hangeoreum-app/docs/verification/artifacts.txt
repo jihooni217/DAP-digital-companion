@@ -1,1 +1,2 @@
-SHA-256 6aa5da6a772a4fc99e60bae49aa052086ffebce4df4ec1ee1a440bc9b0213ae3  hangeoreum-0.5.2-test.apk
+ac5162c800404b6230db98b64a76cbf6755ff0cfb4f3e309fde7eea29b9013e4  hangeoreum-0.6.0-test.apk
+c67799dcf36c92f8d689f858860e956d8169a5ed231db2b50f5c5d0c98df9af8  한걸음.exe

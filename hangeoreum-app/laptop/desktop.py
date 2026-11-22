@@ -31,7 +31,7 @@ class Desktop:
         self.server = Server(self.service)
         self.server.start()
         self.window = tk.Tk()
-        self.window.title('한 걸음 0.5.1 · 컴퓨터')
+        self.window.title('한걸음 0.6.0 · 3.5 Flash-Lite')
         self.window.geometry('640x780')
         self.window.minsize(465, 450)
         self.window.configure(bg=BG)
@@ -104,7 +104,7 @@ class Desktop:
         self.check_button = self.button(actions, 'AI 시험하기', 'play', self.start_check, primary=True, side='left')
         self.button(actions, '키 받기', 'back', lambda: webbrowser.open('https://aistudio.google.com/apikey'), side='left')
         self.button(actions, '기억한 키 지우기', 'close', self.remove_key, side='left')
-        self.label(body, '준비된 시험 사진을 Google에 최대 두 번 보내요.', 10, MUTED, pady=(2, 4))
+        self.label(body, 'Gemini 3.5 Flash-Lite로 시험 사진을 한 번 확인해요.', 10, MUTED, pady=(2, 4))
 
         self.detail_label = self.label(body, self.detail, 11, ALERT)
         self.button(body, '문제 내용 복사', 'info', self.copy_issue)
@@ -251,15 +251,13 @@ class Desktop:
             'failed': 'AI 시험을 다시 해 주세요.',
         }[state['ai']])
         self.check_button.configure(state='disabled' if state['ai'] == 'checking' else 'normal')
-        stage = {'models': '1/2 · 키와 AI 목록 확인', 'image': '2/2 · 시험 사진 확인',
-                 'image_retry': '2/2 · 다른 AI로 시험 사진 다시 확인',
-                 'guide': '휴대폰 사진 확인'}.get(state['stage'], '')
+        stage = '시험 사진 확인 중' if state['stage'] == 'image' else ''
         if stage and state['model']:
             stage += ' · ' + state['model'].removeprefix('models/')
         self.stage.set(stage if state['ai'] == 'checking' else '')
         issue = self.issue or state['diagnostic']
         if issue:
-            step = {'key': '키 붙여넣기', 'models': 'AI 목록 확인',
+            step = {'key': '키 붙여넣기',
                     'image': '시험 사진 확인', 'guide': '휴대폰 사진 확인'}.get(issue.get('stage'), '')
             status = issue.get('http_status')
             code = issue['code'] + (f' · Google HTTP {status}' if status else '')

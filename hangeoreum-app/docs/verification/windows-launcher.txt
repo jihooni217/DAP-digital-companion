@@ -1,0 +1,4 @@
+The Windows x64 launcher imports WaitForSingleObject and GetExitCodeProcess.
+Win32 API simulation passed: normal exit, unreported child failure, already-reported failure, wait error, exit-code error, and process-creation error. Korean characters, spaces and ampersands in the folder path were preserved.
+Python startup checks passed: normal exit, port error, storage error and unexpected startup error.
+Native Windows execution pending.

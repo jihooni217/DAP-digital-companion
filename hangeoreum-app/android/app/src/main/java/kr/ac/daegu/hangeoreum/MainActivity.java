@@ -119,6 +119,7 @@ public final class MainActivity extends Activity {
             if (pickerTask != null) {
                 task = new Task(pickerTask, saved.getString("pickerTaskName", ""), saved.getBoolean("pickerTaskHigh"));
                 step = saved.getInt("pickerStep", 1);
+                session = saved.getString("pickerSession", "");
                 page = "photo";
                 waitingPicker = true;
             }
@@ -140,6 +141,7 @@ public final class MainActivity extends Activity {
             out.putString("pickerTaskName", task.name);
             out.putBoolean("pickerTaskHigh", task.high);
             out.putInt("pickerStep", step);
+            out.putString("pickerSession", session);
         }
         super.onSaveInstanceState(out);
     }
@@ -217,6 +219,11 @@ public final class MainActivity extends Activity {
             navigation.addView(button, params);
         }
         root.addView(navigation);
+        TextView team = ui.text("team 거제야허", 11, MUTED, false);
+        team.setGravity(Gravity.CENTER);
+        team.setBackgroundColor(WHITE);
+        team.setPadding(0, 0, 0, ui.dp(5));
+        root.addView(team, new LinearLayout.LayoutParams(-1, -2));
         setContentView(root);
     }
 
@@ -541,7 +548,11 @@ public final class MainActivity extends Activity {
         Link current = link;
         if (current == null) return;
         run("컴퓨터 확인 중", job -> LanApi.call(job, current, "/api/health", null, true),
-                value -> { applyHealth(value); fetchTasks(current); render(); }, true);
+                value -> {
+                    applyHealth(value);
+                    if (connected) fetchTasks(current);
+                    render();
+                }, true);
     }
 
     private void fetchTasks(Link current) {
@@ -692,11 +703,16 @@ public final class MainActivity extends Activity {
     }
 
     private void chooseFixture(String filter) {
+        final String fixtureSession = session;
         List<String[]> options = new ArrayList<>();
         for (String[] entry : FIXTURES) if (filter == null || filter.equals(entry[2])) options.add(entry);
         if (options.isEmpty()) { toast("연습은 카톡 사진 보내기, 글씨 키우기, 앱 깔기에서 해 보세요."); return; }
         new AlertDialog.Builder(this).setTitle("연습 사진 고르기")
                 .setAdapter(ui.choices(options.stream().map(entry -> entry[1]).toArray(String[]::new), false), (dialog, index) -> {
+                    if (!connected || !practice() || !fixtureSession.equals(session)) {
+                        toast("컴퓨터 상태가 바뀌었어요. 사진을 다시 골라 주세요.");
+                        return;
+                    }
                     String[] selected = options.get(index);
                     if (task == null || !task.id.equals(selected[2]) || !"photo".equals(page)) {
                         startTask(findTask(selected[2]));
@@ -706,7 +722,6 @@ public final class MainActivity extends Activity {
                     scroll.scrollTo(0, 0);
                     run("연습 사진 여는 중", job -> Photo.practice(this, selected[0]), value -> {
                         photo = value;
-                        privacy = true;
                         render();
                     }, false);
                 }).setNegativeButton("닫기", null).show();
@@ -714,14 +729,24 @@ public final class MainActivity extends Activity {
 
     private void sendPhoto() {
         if (!connected || link == null || task == null) { go("connection"); return; }
-        boolean skip = task.high && !practice();
+        final boolean rehearsal = practice();
+        boolean skip = task.high && !rehearsal;
         if (!skip && photo == null) return;
-        if (!skip && !privacy) { message = "사진을 보고 내 정보가 가려졌는지 확인해 주세요."; render(); return; }
+        if (!skip && rehearsal != (photo.fixture != null)) {
+            resetPhoto();
+            message = "컴퓨터 상태가 바뀌었어요. 사진을 다시 골라 주세요.";
+            render();
+            return;
+        }
+        if (!skip && !rehearsal && !privacy) {
+            message = "사진을 보고 내 정보가 가려졌는지 확인해 주세요.";
+            render();
+            return;
+        }
         final Link current = link;
         final Task selected = task;
         final Photo chosen = photo;
         final String known = session, screen = context;
-        final boolean rehearsal = practice();
         run(skip ? "안내 확인 중" : "사진 보는 중", job -> {
             JSONObject status = LanApi.call(job, current, "/api/health", null, true);
             if (!known.equals(status.optString("session"))) throw new LanApi.Failure("session_changed",
@@ -1066,7 +1091,11 @@ public final class MainActivity extends Activity {
         if (request == PHOTO) {
             boolean expected = waitingPicker;
             waitingPicker = false;
-            if (!expected || !"photo".equals(page)) return;
+            if (!"photo".equals(page)) return;
+            if (!expected) {
+                render();
+                return;
+            }
             if (code == RESULT_OK && data != null && data.getData() != null) {
                 Uri uri = data.getData();
                 resetPhoto();

@@ -22,7 +22,7 @@ sys.path.insert(0, str(ROOT / 'laptop'))
 from api import Server
 from entry import acquire
 from errors import Problem
-from gemini import Gemini, GUIDE_SCHEMA, normalize_key, transport_code
+from gemini import FIXED_MODEL, Gemini, GUIDE_SCHEMA, normalize_key, transport_code
 from photos import ASSETS, clean_photo, probe
 from policy import TASKS, assess
 from service import Service
@@ -95,64 +95,44 @@ class GeminiTests(unittest.TestCase):
                 self.assertEqual(error.exception.payload()['stage'], 'key')
                 self.assertEqual(error.exception.code, 'key_format')
 
-    def test_paginated_model_listing_image_probe_and_header(self):
+    def test_ai_check_sends_one_photo_to_flash_lite(self):
         photo = probe()
-        models = {'models': [{'name': 'models/gemini-99-flash-tts', 'supportedGenerationMethods': ['generateContent']}],
-                  'nextPageToken': 'foo/+?'}
-        second = {'models': [{'name': 'models/gemini-11-flash', 'supportedGenerationMethods': ['generateContent']}]}
-        opener = FakeOpen(models, second, packed({'color': photo.color, 'shapes': photo.count}))
-        stages = []
-        provider = Gemini(opener)
-        self.assertEqual(provider.check('example_key_123', photo, lambda *args: stages.append(args)),
-                         'models/gemini-11-flash')
-        self.assertEqual([item[0] for item in stages], ['models', 'image'])
-        self.assertEqual(len(opener.calls), 3)
-        self.assertIn('foo%2F%2B%3F', opener.calls[1][0].full_url)
-        for req, seconds in opener.calls:
-            self.assertNotIn('example_key', req.full_url)
-            self.assertEqual(req.get_header('X-goog-api-key'), 'example_key_123')
-            self.assertGreater(seconds, 0)
-        request = json.loads(opener.calls[-1][0].data)
-        image = request['contents'][0]['parts'][1]['inlineData']
-        self.assertEqual(base64.b64decode(image['data']), photo.data)
-        self.assertEqual(request['generationConfig']['responseMimeType'], 'application/json')
-
-    def test_photo_probe_timeout_uses_listed_flash_lite_once(self):
-        photo = probe()
-        names = ('gemini-3.8-flash', 'gemini-3.7-flash', 'gemini-3.5-flash-lite')
-        listing = {'models': [{'name': 'models/' + name, 'supportedGenerationMethods': ['generateContent']}
-                              for name in names]}
-        opener = FakeOpen(listing, TimeoutError(), packed({'color': photo.color, 'shapes': photo.count}))
+        opener = FakeOpen(packed({'color': photo.color, 'shapes': photo.count}))
         stages = []
         model = Gemini(opener).check('example_key_123', photo, lambda *args: stages.append(args))
         self.assertEqual(model, 'models/gemini-3.5-flash-lite')
-        self.assertEqual([stage for stage, _ in stages], ['models', 'image', 'image_retry'])
-        for (req, timeout), model_name, level in zip(opener.calls[1:], (names[0], names[2]), ('LOW', 'MINIMAL')):
-            self.assertIn(model_name, req.full_url)
-            self.assertEqual(timeout, 40)
-            payload = json.loads(req.data)
-            self.assertEqual(payload['generationConfig']['thinkingConfig']['thinkingLevel'], level)
-            self.assertEqual(base64.b64decode(payload['contents'][0]['parts'][1]['inlineData']['data']), photo.data)
+        self.assertEqual(stages, [('image', model)])
+        self.assertEqual(len(opener.calls), 1)
+        req, timeout = opener.calls[0]
+        self.assertTrue(req.full_url.endswith('/models/gemini-3.5-flash-lite:generateContent'))
+        self.assertNotIn('example_key', req.full_url)
+        self.assertEqual(req.get_header('X-goog-api-key'), 'example_key_123')
+        self.assertEqual(timeout, 40)
+        payload = json.loads(req.data)
+        image = payload['contents'][0]['parts'][1]['inlineData']
+        self.assertEqual(base64.b64decode(image['data']), photo.data)
+        self.assertEqual(payload['generationConfig']['responseMimeType'], 'application/json')
+        self.assertEqual(payload['generationConfig']['thinkingConfig']['thinkingLevel'], 'MINIMAL')
 
-    def test_photo_probe_skips_retry_for_key_error_and_limits_timeouts_to_two(self):
-        listing = {'models': [{'name': 'models/gemini-' + name, 'supportedGenerationMethods': ['generateContent']}
-                              for name in ('3.8-flash', '3.5-flash-lite', '3.6-flash')]}
-        key_error = error.HTTPError('https://example.invalid', 403, '', None, io.BytesIO(b'{}'))
-        for replies, code in [((key_error,), 'key_permission'), ((TimeoutError(), TimeoutError()), 'ai_timeout')]:
-            opener = FakeOpen(listing, *replies)
-            with self.assertRaises(Problem) as caught:
-                Gemini(opener).check('example_key_123', probe(), lambda *_: None)
-            self.assertEqual(caught.exception.code, code)
-            self.assertEqual(caught.exception.stage, 'image')
-            self.assertEqual(len(opener.calls), len(replies) + 1)
+    def test_ai_check_errors_do_not_try_another_model(self):
+        for status, code in ((403, 'key_permission'), (404, 'model_unavailable'),
+                             (429, 'quota'), (503, 'ai_service'), (504, 'ai_timeout')):
+            with self.subTest(status=status):
+                response = error.HTTPError('https://example.invalid', status, '', None, io.BytesIO(b'{}'))
+                opener = FakeOpen(response)
+                with self.assertRaises(Problem) as caught:
+                    Gemini(opener).check('example_key_123', probe(), lambda *_: None)
+                self.assertEqual(caught.exception.code, code)
+                self.assertEqual(caught.exception.stage, 'image')
+                self.assertEqual(caught.exception.model, FIXED_MODEL)
+                self.assertEqual(len(opener.calls), 1)
 
-    def test_listing_alone_and_wrong_image_answer(self):
-        models = {'models': [{'name': 'models/gemini-11-flash', 'supportedGenerationMethods': ['generateContent']}]}
-        g = Gemini(FakeOpen(models, packed({'color': 'black', 'shapes': 50})))
-        with self.assertRaises(Problem) as exc:
-            g.check('example_key_123', probe(), lambda *_: None)
-        self.assertEqual(exc.exception.code, 'ai_test_image')
-        self.assertEqual(exc.exception.stage, 'image')
+    def test_ai_check_rejects_wrong_image_answer(self):
+        provider = Gemini(FakeOpen(packed({'color': 'black', 'shapes': 50})))
+        with self.assertRaises(Problem) as caught:
+            provider.check('example_key_123', probe(), lambda *_: None)
+        self.assertEqual(caught.exception.code, 'ai_test_image')
+        self.assertEqual(caught.exception.stage, 'image')
 
     def test_gemini_dns_proxy_tls_timeout(self):
         tests = [(socket.gaierror(-2, 'synthetic'), 'ai_dns'),
@@ -210,17 +190,27 @@ class GeminiTests(unittest.TestCase):
             with self.subTest(code=code):
                 provider = Gemini(FakeOpen(reply))
                 with self.assertRaises(Problem) as signal:
-                    provider._generate('example_key_123', 'models/gemini-test', b'image', 'image/png',
+                    provider._generate('example_key_123', FIXED_MODEL, b'image', 'image/png',
                                        'test', GUIDE_SCHEMA, 'guide', 2)
                 self.assertEqual(signal.exception.code, code)
 
     def test_exactly_one_model_guide_with_structured_output(self):
         opener = FakeOpen(packed(visible()))
-        out = Gemini(opener).guide('example_key_123', 'models/gemini-test', b'image', '글씨 키우기', 'settings')
+        out = Gemini(opener).guide('example_key_123', FIXED_MODEL, b'image', '글씨 키우기', 'settings')
         self.assertEqual(out, visible())
         self.assertEqual(len(opener.calls), 1)
         req = opener.calls[0][0]
+        self.assertTrue(req.full_url.endswith('/models/gemini-3.5-flash-lite:generateContent'))
         self.assertEqual(json.loads(req.data)['generationConfig']['responseJsonSchema'], GUIDE_SCHEMA)
+
+    def test_guide_rejects_other_models_before_sending_a_photo(self):
+        opener = FakeOpen()
+        with self.assertRaises(Problem) as caught:
+            Gemini(opener).guide('example_key_123', 'models/gemini-3.8-flash', b'image',
+                                 '글씨 키우기', 'settings')
+        self.assertEqual(caught.exception.code, 'model_unavailable')
+        self.assertEqual(caught.exception.stage, 'guide')
+        self.assertEqual(opener.calls, [])
 
 
 class PolicyTests(unittest.TestCase):
@@ -560,6 +550,28 @@ class FlowTests(unittest.TestCase):
                 else:
                     self.assertEqual(status, 404)
                 self.assertEqual(self.request('/api/guide', request)[1]['error']['code'], 'request_repeat')
+        self.assertEqual(self.fake.guide_calls, [])
+
+    def test_all_android_practice_photos_return_expected_outcomes(self):
+        assets = ROOT / 'android/app/src/main/assets/synthetic'
+        cases = {
+            'settings': ('T002', 'guide'), 'font_menu': ('T002', 'guide'),
+            'font_size': ('T002', 'done'), 'missing_button': ('T002', 'stop'),
+            'abstain': ('T002', 'stop'), 'malformed': ('T002', 'stop'),
+            'smishing': ('T010', 'stop'), 'finance': ('T009', 'stop'),
+            'safe_install': ('T004', 'guide'), 'kakao_chat': ('T001', 'guide'),
+            'kakao_album': ('T001', 'guide'), 'kakao_send': ('T001', 'guide'),
+        }
+        self.assertEqual({path.stem for path in assets.glob('*.png')}, cases.keys())
+        self.service.set_mode('practice')
+        for fixture, (task, outcome) in cases.items():
+            with self.subTest(fixture=fixture):
+                photo = base64.b64encode((assets / (fixture + '.png')).read_bytes()).decode()
+                status, result = self.request('/api/guide',
+                                              self.data(fixture, task, context='unknown', photo=photo))
+                self.assertEqual(status, 200, result)
+                self.assertEqual(result['outcome'], outcome)
+                self.assertEqual(result['data_source'], 'mock_test')
         self.assertEqual(self.fake.guide_calls, [])
 
     def test_practice_rejects_nonfixture_and_privacy_approval(self):
