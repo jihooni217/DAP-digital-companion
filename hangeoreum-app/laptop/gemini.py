@@ -104,7 +104,10 @@ except for a single '+' button that adds a new item, such as a new contact: list
 and choose it with tap.
 If the next step is to move a slider or press its unlabeled + or - stepper, for example a
 font size bar, choose the slider's own visible text label and set action to increase or
-decrease instead of tap. Never choose the '+' of a slider or stepper.
+decrease instead of tap. Use increase or decrease only when the bar itself or its + and -
+buttons are drawn on this screen. A row that only shows a value, such as a brightness
+percentage, and opens the control on another screen needs tap. Never choose the '+' of a
+slider or stepper.
 For the KakaoTalk photo task, set kakao_photo_stage when you can identify the current
 screen. Use chat for a chat with a compose bar; choose '+' if visible. Use attachment_menu
 for the open attachment panel; choose the literal album or photo label. Use photo_picker

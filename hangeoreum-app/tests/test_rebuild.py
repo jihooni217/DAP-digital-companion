@@ -22,7 +22,7 @@ sys.path.insert(0, str(ROOT / 'laptop'))
 from api import Server
 from entry import acquire
 from errors import Problem
-from gemini import FIXED_MODEL, Gemini, GUIDE_SCHEMA, VERIFY_SCHEMA, normalize_key, transport_code
+from gemini import FIXED_MODEL, Gemini, GUIDE_SCHEMA, PROMPT, VERIFY_SCHEMA, normalize_key, transport_code
 from photos import ASSETS, clean_photo, probe
 from policy import TASKS, assess, confirm, zone_from_box
 from service import Service
@@ -376,6 +376,13 @@ class PolicyTests(unittest.TestCase):
         self.assertEqual(shown['guide_text'], '화면 가운데에 있는 ‘글꼴 크기’ 항목을 + 단추나 막대로 한 칸 키워 주세요.')
         self.assertIn('increase', GUIDE_SCHEMA['properties']['action']['enum'])
         self.assertIn('decrease', GUIDE_SCHEMA['properties']['action']['enum'])
+        # 0.6.7: on the display page the model "increased" the ‘밝기 수준’ row, which shows only a
+        # percentage and opens the bar on another screen (4 real answers: 3 stopped at the second
+        # check, 1 told the user to use a bar that is not there). The prompt now limits the two
+        # actions to a bar or +/- buttons that are drawn on the screen.
+        rule = ' '.join(PROMPT.split())
+        self.assertIn('only when the bar itself or its + and - buttons are drawn on this screen', rule)
+        self.assertIn('opens the control on another screen needs tap', rule)
         # The safety rules still come first: a money or password label on the screen stops it.
         for extra, code in (('결제', 'risky_money'), ('비밀번호', 'risky_private')):
             with self.subTest(extra=extra):
