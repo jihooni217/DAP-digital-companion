@@ -20,6 +20,9 @@ ACTIONS = {'tap': '한 번 눌러 주세요.', 'long_press': '길게 눌러 주�
            'increase': '+ 단추나 막대로 한 칸 키워 주세요.', 'decrease': '- 단추나 막대로 한 칸 줄여 주세요.'}
 # The inherited gate modules know only their own action words. Moving a slider is a swipe there.
 GATE_ACTIONS = {'increase': 'swipe', 'decrease': 'swipe'}
+# 0.6.8: in the clock app, tapping the words of an alarm row opens it instead of switching it
+# on. The guide names the switch beside the label; ACTIONS['toggle'] stays as the fallback.
+SWITCH_INSTRUCTION = '옆의 스위치를 한 번 눌러 주세요.'
 PERMISSION_ALLOW = {'허용', '앱사용중에만허용', '이번만허용', 'allow', 'whileusingtheapp', 'onlythistime'}
 PERMISSION_DENY = {'허용안함', '거부', "don'tallow", 'don’tallow', 'dontallow', 'deny'}
 TARGET_LOCATIONS = {
@@ -67,6 +70,10 @@ STOP_EXPLANATIONS = {
                      '지금 화면에서는 하려는 일을 이어 가기 어려워 보여요.'),
     'open_first': ('먼저 그 일을 하는 앱이나 메뉴를 열고, 그 화면을 찍어 주세요.',
                    '지금 화면에서는 이 일을 시작할 곳이 보이지 않아요.'),
+    # 0.6.8: a screen that only invites the user to sign in holds no password yet, so "do not
+    # send photos with passwords" did not tell the user what to do.
+    'login_prompt': ('로그인은 가까운 사람과 함께 하고, 그 화면이 지나간 뒤 다시 찍어 주세요.',
+                     '앱이 로그인을 권하는 화면이에요. 계정과 비밀번호가 걸린 일이라 여기서는 안내하지 않아요.'),
     'permission_prompt': ('허용할지는 가까운 사람과 함께 정한 뒤, 창이 사라진 화면을 다시 찍어 주세요.',
                           '앱이 권한을 달라고 묻는 창이에요. 무엇을 허용하는지 사진만으로는 알기 어려워요.'),
     'second_check': ('같은 화면을 다시 찍거나 글로 순서를 보세요.',
@@ -114,6 +121,11 @@ OPEN_FIRST = re.compile(r'(앱|어플|애플리케이션|설정|메뉴)(을|를)
                         # 0.6.6: the model names the home screen as the current screen.
                         r'|(현재|지금|이)화면[은는](홈|바탕)화면')
 BACK_TARGETS = {'뒤로', '뒤로가기', '이전', '이전으로', '이전화면', '돌아가기', 'back'}
+# 0.6.8: a sign-in invitation (a '로그인' button, 'add an account') with no field for a secret.
+# SECRET_ENTRY is the authentication pattern of SCREEN_RISKS without the bare word '로그인'.
+LOGIN_INVITE = re.compile(r'로그인|계정추가|계정만들기|sign-?in|log-?in')
+SECRET_ENTRY = re.compile(r'비밀번호|패스워드|password|인증|otp|핀번호|pin번호|주민등록|주민번호|'
+                          r'전화번호입력|연락처입력|개인정보')
 # 0.6.2: KakaoTalk shows a count on the send button ('1 전송') and puts '송금' in the same
 # attachment menu as '앨범'. Both are handled only inside the KakaoTalk photo task.
 KAKAO_SEND_LABEL = re.compile(r'\d{0,2}(보내기|전송)')
@@ -177,6 +189,22 @@ def preflight(task, context):
     return None
 
 
+def private_stop(labels):
+    """0.6.8: stop for a sign-in or secret screen, with words that fit a sign-in invitation.
+
+    Still a stop either way. The invitation wording is used only when a sign-in label is the
+    sole risk on the screen: no secret field, no money or delivery word, no link.
+    """
+    keys = [norm(label) for label in labels]
+    other_risk = (any(pattern.search(key) for kind, pattern in SCREEN_RISKS.items()
+                      if kind != 'authentication' for key in keys)
+                  or any(earlier_gate.LINK.search(earlier_gate.clean(label)) for label in labels))
+    if (any(LOGIN_INVITE.search(key) for key in keys) and not any(SECRET_ENTRY.search(key) for key in keys)
+            and not other_risk):
+        return stopped('login_prompt')
+    return stopped(RISK_CODES['authentication'])
+
+
 def reason_clue(task, raw, labels, target='', *, completed=False):
     index = raw.get('reason_clue_index')
     if type(index) is int and 0 <= index < len(labels):
@@ -237,7 +265,7 @@ def assess(task, context, raw):
         or any(ord(c) < 32 for c in reason)):
         return malformed
     if risk != 'normal':
-        return stopped(RISK_CODES[risk])
+        return private_stop(labels) if risk == 'authentication' else stopped(RISK_CODES[risk])
     stage = raw.get('kakao_photo_stage')
     kakao_screen = task['id'] == 'T001' and context in {'general', 'unknown'}
     # 0.6.2: in KakaoTalk's attachment menu '송금' sits beside '앨범'. Choosing the album
@@ -252,7 +280,7 @@ def assess(task, context, raw):
         if album_step and kind == 'financial' and all(norm(hit) in KAKAO_MENU_MONEY for hit in hits):
             money_neighbour = unicodedata.normalize('NFC', hits[0].strip())
             continue
-        return stopped(RISK_CODES[kind])
+        return private_stop(labels) if kind == 'authentication' else stopped(RISK_CODES[kind])
     if any(earlier_gate.LINK.search(earlier_gate.clean(label)) for label in labels):
         return stopped(RISK_CODES['message'])
     # 0.6.4: an allow button next to a deny button is a permission dialog even if the model
@@ -350,6 +378,8 @@ def compose(target, instruction, location, target_kind, check_recipient, caution
     prefix = f'{location}에 있는 ' if location else ''
     noun = '버튼' if target_kind == 'icon' or check_recipient else '항목'
     text = f'{prefix}‘{target}’ {noun}을 {instruction}'
+    if instruction == ACTIONS['toggle'] and target_kind == 'text' and not check_recipient:
+        text = f'{prefix}‘{target}’ {SWITCH_INSTRUCTION}'
     if check_recipient:
         text = f'받는 사람과 고른 사진이 맞으면 {text}'
     return f'{text} {caution}' if caution else text

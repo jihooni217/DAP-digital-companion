@@ -24,7 +24,7 @@ from entry import acquire
 from errors import Problem
 from gemini import FIXED_MODEL, Gemini, GUIDE_SCHEMA, PROMPT, VERIFY_SCHEMA, normalize_key, transport_code
 from photos import ASSETS, clean_photo, probe
-from policy import TASKS, assess, confirm, zone_from_box
+from policy import TASKS, assess, confirm, custom_task, zone_from_box
 from service import Service
 from storage import Storage
 
@@ -660,9 +660,58 @@ class PolicyTests(unittest.TestCase):
         ):
             with self.subTest(task=task):
                 self.assertEqual(assess(TASKS[task], 'general', answer)['outcome'], 'guide')
-        for task, label in (('T003', '전화번호 입력'), ('T005', '비밀번호 입력'), ('T007', '로그인')):
+        # 0.6.8: a bare '로그인' button still stops, now with the sign-in wording (see
+        # test_a_sign_in_invitation_stops_with_its_own_words).
+        for task, label, code in (('T003', '전화번호 입력', 'risky_private'), ('T005', '비밀번호 입력', 'risky_private'),
+                                  ('T007', '로그인', 'login_prompt')):
             answer = visible(visible_targets=['설정', label])
-            self.assertEqual(assess(TASKS[task], 'general', answer)['reason_code'], 'risky_private')
+            result = assess(TASKS[task], 'general', answer)
+            self.assertEqual((result['outcome'], result['reason_code']), ('stop', code))
+
+    def test_a_sign_in_invitation_stops_with_its_own_words(self):
+        # 0.6.8: first-run screens of Messages, Chrome and Photos only invite the user to sign
+        # in. All six real answers stopped with "do not send photos that hold a password",
+        # which the photo does not (2026-11-23). The stop stays; the words fit the screen.
+        task = custom_task('문자 보내기')
+        invites = (['로그인', '로그인하지 않고 메시지 사용'], ['기기에 계정 추가', '로그아웃 상태 유지'],
+                   ['Sign in', 'No thanks'], ['계정 만들기', '다음'])
+        for labels in invites:
+            for risk in ('authentication', 'normal'):
+                if risk == 'normal' and '로그인' not in labels:
+                    continue  # without the word the screen is only caught when the model flags it
+                with self.subTest(labels=labels, risk=risk):
+                    result = assess(task, 'general', visible(visible_targets=labels, target_index=1, screen_risk=risk))
+                    self.assertEqual((result['outcome'], result['reason_code']), ('stop', 'login_prompt'))
+                    self.assertIn('로그인은 가까운 사람과 함께', result['message'])
+                    self.assertNotIn('guide_text', result)
+        # A field for a secret, or the model's flag without any sign-in label, keeps the old stop.
+        for labels in (['로그인', '비밀번호'], ['로그인', '인증번호 받기'], ['이메일', '다음'], ['로그인', 'OTP 입력'], []):
+            with self.subTest(labels=labels):
+                result = assess(task, 'general', visible(visible_targets=labels, target_index=0, screen_risk='authentication'))
+                self.assertEqual((result['outcome'], result['reason_code']), ('stop', 'risky_private'))
+        # Another risk on the same screen wins over the sign-in wording.
+        for labels, code in ((['로그인', '결제하기'], 'risky_money'), (['로그인', '배송조회'], 'risky_private'),
+                             (['로그인', 'http://a.invalid/x'], 'risky_private')):
+            with self.subTest(labels=labels):
+                result = assess(task, 'general', visible(visible_targets=labels, target_index=0))
+                self.assertEqual((result['outcome'], result['reason_code']), ('stop', code))
+        # A task or screen the user marked as private is still stopped before any answer is read.
+        self.assertEqual(assess(TASKS['T008'], 'general', visible('로그인'))['reason_code'], 'risky_private')
+        self.assertEqual(assess(task, 'authentication', visible('로그인'))['reason_code'], 'risky_private')
+
+    def test_a_switch_is_named_instead_of_its_label(self):
+        # 0.6.8: for "turn the alarm on" the guide said to tap the words ‘월-금’, which opens the
+        # alarm instead of switching it on (2 real answers). The switch beside the label is named.
+        labels = ['월-금', '오전 8:30', '일 토']
+        result = assess(custom_task('알람 켜기'), 'general', visible(visible_targets=labels, target_index=0,
+                                                                  action='toggle', target_zone='top'))
+        self.assertEqual(result['guide_text'], '화면 위쪽에 있는 ‘월-금’ 옆의 스위치를 한 번 눌러 주세요.')
+        self.assertEqual(result['speech'], result['guide_text'])
+        shown = confirm(result, agreed(box_2d=[140, 60, 180, 200]))
+        self.assertEqual(shown['guide_text'], '화면 위쪽에 있는 ‘월-금’ 옆의 스위치를 한 번 눌러 주세요.')
+        # An ordinary tap on the same row keeps the ordinary words.
+        tap = assess(custom_task('알람 켜기'), 'general', visible(visible_targets=labels, target_index=0))
+        self.assertTrue(tap['guide_text'].endswith('‘월-금’ 항목을 한 번 눌러 주세요.'))
 
     def test_hazard_and_unverified_button_stop_without_leaks(self):
         cases = [
