@@ -1,0 +1,17 @@
+[
+  {
+    "command": "/opt/codex/runtimes/codex-primary-runtime/dependencies/python/bin/python -m compileall -q src prototype tests",
+    "exit_code": 0,
+    "output": ""
+  },
+  {
+    "command": "node --check /tmp/dap_final_index.js",
+    "exit_code": 0,
+    "output": ""
+  },
+  {
+    "command": "node --check /tmp/dap_final_record.js",
+    "exit_code": 0,
+    "output": ""
+  }
+]

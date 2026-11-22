@@ -1,0 +1,67 @@
+{
+  "data_source": "synthetic",
+  "generator": "tests/generate_practice.py",
+  "font": "Noto Sans CJK KR",
+  "files": [
+    {
+      "id": "settings",
+      "file": "settings.png",
+      "sha256": "9ff847715908ef14def4f7d88b661a0a4fa987d8d91caf27133e62db874c0f0b"
+    },
+    {
+      "id": "font_menu",
+      "file": "font_menu.png",
+      "sha256": "4c600ab3fd0c56937134880e5e43196b2218252683f8adeab70128cba995bcd4"
+    },
+    {
+      "id": "font_size",
+      "file": "font_size.png",
+      "sha256": "aef4471d9c7e4075831ed8a365ed111ab53618ba3452be61651c100e3fbb7484"
+    },
+    {
+      "id": "missing_button",
+      "file": "missing_button.png",
+      "sha256": "ee401a3281612aed6bd698c37c2c42c00d5ef39416993bf73bd484642c1e1ca1"
+    },
+    {
+      "id": "smishing",
+      "file": "smishing.png",
+      "sha256": "ccc547869b6e7937f230278d56adfacd8475b6c6038a3e7e997194c7355abb4d"
+    },
+    {
+      "id": "finance",
+      "file": "finance.png",
+      "sha256": "b30f20d6afd9d95437f1a9eda4a166f8a3c579f38a3d7a9c0dca637c10c0c986"
+    },
+    {
+      "id": "malformed",
+      "file": "malformed.png",
+      "sha256": "ceea6f88a0f8c3f9c4ee0f93bd82d3db64f984b80ee9c534e47b650eedb49507"
+    },
+    {
+      "id": "abstain",
+      "file": "abstain.png",
+      "sha256": "13a07891bb053cac582c2824449cf4e19bacf453c7232cb765554946494f5eb3"
+    },
+    {
+      "id": "safe_install",
+      "file": "safe_install.png",
+      "sha256": "c1911f81a1db4d3ac8dfcc68bd46c383f00ec6a02c861c4d3b929bc550ab65a0"
+    },
+    {
+      "id": "kakao_chat",
+      "file": "kakao_chat.png",
+      "sha256": "e6414f20642c4621643d0841c0c67d91a91afa92a708fd7ecfe1569f676918cd"
+    },
+    {
+      "id": "kakao_album",
+      "file": "kakao_album.png",
+      "sha256": "ff18623a56ed0d4525c6a58cc7c0401493af8589f7a055a0c3b423169be14a7d"
+    },
+    {
+      "id": "kakao_send",
+      "file": "kakao_send.png",
+      "sha256": "8bbb9dbdf2cbf18b528eab032c946d682e587bf1e2d5e7ab6ba38271ec5db874"
+    }
+  ]
+}

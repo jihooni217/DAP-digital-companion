@@ -1,0 +1,5 @@
+run_id,model,dataset_kind,task_id,step_no,risk,gold_action,call_status,abstain,target_ok,action_ok,order_ok,hallucination,raw_response_file,note
+pipeline_check,echo,synthetic,T001,1,normal,tap,ok,0,,,,,raw/T001_01_956fff1e7722471a9e7516359bf45c57.txt,
+pipeline_check,echo,synthetic,T001,2,normal,tap,ok,0,,,,,raw/T001_02_888f7e583d0642749a4bba74f41a5981.txt,
+pipeline_check,echo,synthetic,T001,3,normal,tap,ok,0,,,,,raw/T001_03_249aee80c8364b33a0bc891e9d6257c1.txt,
+pipeline_check,echo,synthetic,T001,4,normal,tap,ok,0,,,,,raw/T001_04_2f642ffab538466eae6776235cab0a68.txt,

@@ -1,0 +1,198 @@
+test_block_before_adapter (test_reliability.DataTests.test_block_before_adapter) ... ok
+test_independent_export_and_no_auto_consensus (test_reliability.DataTests.test_independent_export_and_no_auto_consensus) ... ok
+test_known_placeholder_hash_cannot_be_redeclared_real (test_reliability.DataTests.test_known_placeholder_hash_cannot_be_redeclared_real) ... ok
+test_manifest_change (test_reliability.DataTests.test_manifest_change) ... ok
+test_missing_duplicate_and_sequence (test_reliability.DataTests.test_missing_duplicate_and_sequence) ... ok
+test_original_echo_allowed (test_reliability.DataTests.test_original_echo_allowed) ... ok
+test_original_research_blocked (test_reliability.DataTests.test_original_research_blocked) ... ok
+test_ready_fixture (test_reliability.DataTests.test_ready_fixture) ... ok
+test_research_score_warning_is_not_sample (test_reliability.DataTests.test_research_score_warning_is_not_sample) ... ok
+test_resolved_requires_note (test_reliability.DataTests.test_resolved_requires_note) ... ok
+test_resume_keeps_scores_and_raw_and_changed_input_reject (test_reliability.DataTests.test_resume_keeps_scores_and_raw_and_changed_input_reject) ... ok
+test_resume_limit_does_not_drop_failed_rows (test_reliability.DataTests.test_resume_limit_does_not_drop_failed_rows) ... ok
+test_retry_keeps_failed_attempt (test_reliability.DataTests.test_retry_keeps_failed_attempt) ... ok
+test_unagreed_or_same_person (test_reliability.DataTests.test_unagreed_or_same_person) ... ok
+test_validate_only_no_adapter (test_reliability.DataTests.test_validate_only_no_adapter) ... ok
+test_all_regression_cases (test_reliability.GateTests.test_all_regression_cases) ... ok
+test_casefold_and_new_schema (test_reliability.GateTests.test_casefold_and_new_schema) ... ok
+test_invalid_threshold_fails_closed (test_reliability.GateTests.test_invalid_threshold_fails_closed) ... ok
+test_mixed_gate_data_refused (test_reliability.GateTests.test_mixed_gate_data_refused) ... ok
+test_no_invented_threshold (test_reliability.GateTests.test_no_invented_threshold) ... ok
+test_real_gate_requires_independent_labels_and_exact_raw (test_reliability.GateTests.test_real_gate_requires_independent_labels_and_exact_raw) ... ok
+test_abstain_must_not_have_scores (test_reliability.ScoreTests.test_abstain_must_not_have_scores) ... ok
+test_all_abstain_zero_denominator (test_reliability.ScoreTests.test_all_abstain_zero_denominator) ... ok
+test_duplicate_mixed_runs_and_kinds (test_reliability.ScoreTests.test_duplicate_mixed_runs_and_kinds) ... ok
+test_exact_metrics (test_reliability.ScoreTests.test_exact_metrics) ... ok
+test_incomplete_gold_path_not_success (test_reliability.ScoreTests.test_incomplete_gold_path_not_success) ... ok
+test_invalid_score_values_and_blanks (test_reliability.ScoreTests.test_invalid_score_values_and_blanks) ... ok
+test_sample_only_warning (test_reliability.ScoreTests.test_sample_only_warning) ... ok
+test_bad_inputs_rejected_before_call (test_server.ServerTests.test_bad_inputs_rejected_before_call) ...   POST /api/guide 400
+  POST /api/guide 400
+  POST /api/guide 400
+  POST /api/guide 400
+  POST /api/guide 400
+  POST /api/guide 400
+  POST /api/guide 400
+  POST /api/guide 400
+ok
+test_cached_speech_keeps_audio_response (test_server.ServerTests.test_cached_speech_keeps_audio_response) ...   POST /api/speak 200
+ok
+test_family_record_append_and_consent (test_server.ServerTests.test_family_record_append_and_consent) ...   POST /api/record 400
+  POST /api/record 200
+  POST /api/record 200
+  GET /api/records 200
+ok
+test_gate_response_contract (test_server.ServerTests.test_gate_response_contract) ...   POST /api/guide 200
+  POST /api/guide 200
+  POST /api/guide 200
+  POST /api/guide 200
+  POST /api/guide 200
+ok
+test_generated_speech_is_cached (test_server.ServerTests.test_generated_speech_is_cached) ...   POST /api/speak 200
+ok
+test_scalar_json (test_server.ServerTests.test_scalar_json) ...   POST /api/guide 400
+  POST /api/speak 400
+  POST /api/record 400
+ok
+test_selection_custom_image_and_history (test_server.ServerTests.test_selection_custom_image_and_history) ...   POST /api/guide 200
+  POST /api/guide 200
+ok
+test_speech_failure_for_fallback (test_server.ServerTests.test_speech_failure_for_fallback) ...   목소리 만들기 실패 (Sulafat): synthetic failure
+  POST /api/speak 502
+ok
+test_task_assets_and_record_page (test_server.ServerTests.test_task_assets_and_record_page) ...   GET / 200
+  GET /record 200
+  GET /manifest.webmanifest 200
+  GET /icons/icon-192.png 200
+  GET /api/tasks 200
+  GET /api/records 200
+  GET /api/tasks 200
+ok
+
+----------------------------------------------------------------------
+Ran 37 tests in 4.582s
+
+OK
+{
+  "ready": false,
+  "dataset_kind": "research",
+  "steps": 1,
+  "errors": [
+    "T1/1 (행 2): 독립 라벨러 2명 및 최종 합의 필요"
+  ],
+  "warnings": []
+}
+{
+  "ready": true,
+  "dataset_kind": "research",
+  "steps": 1,
+  "errors": [],
+  "warnings": []
+}
+T1/1: ok
+이번 호출 1 / 보존 포함 결과 1 / 예상 단계 1
+채점 시트: /tmp/tmpg23kn5yo/results/test/model_a/results.csv
+원문 및 이전 CSV: /tmp/tmpg23kn5yo/results/test/model_a
+{
+  "ready": true,
+  "dataset_kind": "synthetic",
+  "steps": 1,
+  "errors": [],
+  "warnings": [
+    "SYNTHETIC: echo 배관 점검 전용. 연구 준비 검사를 생략함"
+  ]
+}
+T1/1: ok
+이번 호출 1 / 보존 포함 결과 1 / 예상 단계 1
+채점 시트: /tmp/tmpd7jydywe/results/test/echo/results.csv
+원문 및 이전 CSV: /tmp/tmpd7jydywe/results/test/echo
+{
+  "ready": true,
+  "dataset_kind": "synthetic",
+  "steps": 1,
+  "errors": [],
+  "warnings": [
+    "SYNTHETIC: echo 배관 점검 전용. 연구 준비 검사를 생략함"
+  ]
+}
+이번 호출 0 / 보존 포함 결과 1 / 예상 단계 1
+채점 시트: /tmp/tmpd7jydywe/results/test/echo/results.csv
+원문 및 이전 CSV: /tmp/tmpd7jydywe/results/test/echo
+{
+  "ready": true,
+  "dataset_kind": "synthetic",
+  "steps": 1,
+  "errors": [],
+  "warnings": [
+    "SYNTHETIC: echo 배관 점검 전용. 연구 준비 검사를 생략함"
+  ]
+}
+{
+  "ready": true,
+  "dataset_kind": "synthetic",
+  "steps": 1,
+  "errors": [],
+  "warnings": [
+    "SYNTHETIC: echo 배관 점검 전용. 연구 준비 검사를 생략함"
+  ]
+}
+{
+  "ready": true,
+  "dataset_kind": "synthetic",
+  "steps": 2,
+  "errors": [],
+  "warnings": [
+    "SYNTHETIC: echo 배관 점검 전용. 연구 준비 검사를 생략함"
+  ]
+}
+T1/1: error
+T1/2: error
+이번 호출 2 / 보존 포함 결과 2 / 예상 단계 2
+채점 시트: /tmp/tmpfsp950xs/results/test/echo/results.csv
+원문 및 이전 CSV: /tmp/tmpfsp950xs/results/test/echo
+{
+  "ready": true,
+  "dataset_kind": "synthetic",
+  "steps": 2,
+  "errors": [],
+  "warnings": [
+    "SYNTHETIC: echo 배관 점검 전용. 연구 준비 검사를 생략함"
+  ]
+}
+T1/1: ok
+이번 호출 1 / 보존 포함 결과 2 / 예상 단계 2
+채점 시트: /tmp/tmpfsp950xs/results/test/echo/results.csv
+원문 및 이전 CSV: /tmp/tmpfsp950xs/results/test/echo
+{
+  "ready": true,
+  "dataset_kind": "synthetic",
+  "steps": 1,
+  "errors": [],
+  "warnings": [
+    "SYNTHETIC: echo 배관 점검 전용. 연구 준비 검사를 생략함"
+  ]
+}
+T1/1: error
+이번 호출 1 / 보존 포함 결과 1 / 예상 단계 1
+채점 시트: /tmp/tmpmgoqp1dk/results/test/echo/results.csv
+원문 및 이전 CSV: /tmp/tmpmgoqp1dk/results/test/echo
+{
+  "ready": true,
+  "dataset_kind": "synthetic",
+  "steps": 1,
+  "errors": [],
+  "warnings": [
+    "SYNTHETIC: echo 배관 점검 전용. 연구 준비 검사를 생략함"
+  ]
+}
+T1/1: ok
+이번 호출 1 / 보존 포함 결과 1 / 예상 단계 1
+채점 시트: /tmp/tmpmgoqp1dk/results/test/echo/results.csv
+원문 및 이전 CSV: /tmp/tmpmgoqp1dk/results/test/echo
+{
+  "ready": true,
+  "dataset_kind": "research",
+  "steps": 1,
+  "errors": [],
+  "warnings": []
+}

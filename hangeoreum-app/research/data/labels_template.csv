@@ -1,0 +1,5 @@
+task_id,step_no,screen_file,gold_target,gold_action,gold_note,labeler
+T001,1,screens/T001_01.png,,,,
+T001,2,screens/T001_02.png,,,,
+T001,3,screens/T001_03.png,,,,
+T001,4,screens/T001_04.png,,,,

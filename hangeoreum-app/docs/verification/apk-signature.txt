@@ -1,0 +1,17 @@
+Verifies
+Verified using v1 scheme (JAR signing): false
+Verified using v2 scheme (APK Signature Scheme v2): true
+Verified using v3 scheme (APK Signature Scheme v3): true
+Verified using v3.1 scheme (APK Signature Scheme v3.1): false
+Verified using v4 scheme (APK Signature Scheme v4): false
+Verified for SourceStamp: false
+Number of signers: 1
+Signer #1 certificate DN: CN=Hangeoreum Local Test, O=DAP Prototype, C=KR
+Signer #1 certificate SHA-256 digest: b963841e2163f6c5826497f390bbd3e1de2a3d4333fdd1fecd5f7558e82e9a95
+Signer #1 certificate SHA-1 digest: 4eb92e03e4b2e63895a21cd4ad3d7a6c5abb6a7e
+Signer #1 certificate MD5 digest: e7ef5fa123bafeaae2411e33101b4efe
+Signer #1 key algorithm: RSA
+Signer #1 key size (bits): 2048
+Signer #1 public key SHA-256 digest: 0cd09c3c5ea1ffc168c4e568cc5421b857927e7ad54e1b6d1be044e641d7a840
+Signer #1 public key SHA-1 digest: 4a7a6621fbad845b61d0b31fb562a8fe9233351b
+Signer #1 public key MD5 digest: 90b338629d238c2d783b8ef192b574dd

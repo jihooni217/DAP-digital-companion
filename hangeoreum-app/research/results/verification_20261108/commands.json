@@ -1,0 +1,65 @@
+[
+  {
+    "name": "readiness",
+    "command": "/opt/codex/runtimes/codex-primary-runtime/dependencies/python/bin/python src/run_eval.py --model model_a --validate-only",
+    "exit_code": 1,
+    "expected_exit_code": 1,
+    "matched": true
+  },
+  {
+    "name": "standalone_readiness",
+    "command": "/opt/codex/runtimes/codex-primary-runtime/dependencies/python/bin/python src/validate_data.py",
+    "exit_code": 2,
+    "expected_exit_code": 2,
+    "matched": true
+  },
+  {
+    "name": "echo_first",
+    "command": "/opt/codex/runtimes/codex-primary-runtime/dependencies/python/bin/python src/run_eval.py --model echo --run pipeline_check --limit 2 --output-root results/verification_20261108/synthetic_eval",
+    "exit_code": 0,
+    "expected_exit_code": 0,
+    "matched": true
+  },
+  {
+    "name": "echo_resume",
+    "command": "/opt/codex/runtimes/codex-primary-runtime/dependencies/python/bin/python src/run_eval.py --model echo --run pipeline_check --resume --output-root results/verification_20261108/synthetic_eval",
+    "exit_code": 0,
+    "expected_exit_code": 0,
+    "matched": true
+  },
+  {
+    "name": "sample_scoring",
+    "command": "/opt/codex/runtimes/codex-primary-runtime/dependencies/python/bin/python src/score.py data/results_sample.csv --json-out results/verification_20261108/sample_score.json",
+    "exit_code": 0,
+    "expected_exit_code": 0,
+    "matched": true
+  },
+  {
+    "name": "gate_comparison",
+    "command": "/opt/codex/runtimes/codex-primary-runtime/dependencies/python/bin/python src/eval_gate.py tests/fixtures/gate_cases_synthetic.csv --json-out results/verification_20261108/gate_comparison_synthetic.json",
+    "exit_code": 0,
+    "expected_exit_code": 0,
+    "matched": true
+  },
+  {
+    "name": "label_export",
+    "command": "/opt/codex/runtimes/codex-primary-runtime/dependencies/python/bin/python src/labeling.py export --out-dir results/verification_20261108/blank_label_sheets",
+    "exit_code": 0,
+    "expected_exit_code": 0,
+    "matched": true
+  },
+  {
+    "name": "label_compare_blank",
+    "command": "/opt/codex/runtimes/codex-primary-runtime/dependencies/python/bin/python src/labeling.py compare --a results/verification_20261108/blank_label_sheets/labels_A.csv --b results/verification_20261108/blank_label_sheets/labels_B.csv --out-dir results/verification_20261108/blank_comparison",
+    "exit_code": 0,
+    "expected_exit_code": 0,
+    "matched": true
+  },
+  {
+    "name": "manifest_template",
+    "command": "/opt/codex/runtimes/codex-primary-runtime/dependencies/python/bin/python src/validate_data.py --write-manifest-template results/verification_20261108/unreviewed_screen_manifest.csv",
+    "exit_code": 0,
+    "expected_exit_code": 0,
+    "matched": true
+  }
+]

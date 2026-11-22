@@ -1,0 +1,15 @@
+{
+  "ready": true,
+  "dataset_kind": "synthetic",
+  "steps": 4,
+  "errors": [],
+  "warnings": [
+    "이번 단계 시트에 없는 과업: T002, T003, T004, T005, T006, T007, T008, T009, T010 (이번 실험 범위 제외)",
+    "SYNTHETIC: echo 배관 점검 전용. 연구 준비 검사를 생략함"
+  ]
+}
+T001/3: ok
+T001/4: ok
+이번 호출 2 / 보존 포함 결과 4 / 예상 단계 4
+채점 시트: /workspace/scratch/6303fb830dc1/work/DAP-digital-companion-main/results/verification_20261108/synthetic_eval/pipeline_check/echo/results.csv
+원문 및 이전 CSV: /workspace/scratch/6303fb830dc1/work/DAP-digital-companion-main/results/verification_20261108/synthetic_eval/pipeline_check/echo

@@ -1,0 +1,1 @@
+Tk window, key paste and validation, authenticated pairing confirmation, error copy, and practice mode passed.

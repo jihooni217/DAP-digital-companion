@@ -1,0 +1,451 @@
+{
+  "dataset_kind": "sample",
+  "run_id": "demo",
+  "note": "가상/예시 결과: 연구 성과로 인용 금지",
+  "metric_names": {
+    "target_ok": "Target 정확도",
+    "action_ok": "Action 정확도",
+    "order_ok": "Order 정확도",
+    "hallucination": "Hallucination 발생률",
+    "all_four": "네 기준 모두 통과",
+    "gold_path_all_steps_pass": "정답 경로 전체 단계 통과율"
+  },
+  "denominator_note": "all_inputs는 수집 파일의 전체 행(호출 실패·확인 불가 포함). 환각 all_inputs는 관측 발생률이며 확인 불가/실패를 무환각으로 입증하지 않음. 누락 단계는 expected/observed에서 별도 표시.",
+  "by_model": {
+    "model_a": {
+      "inputs": 6,
+      "responses": 6,
+      "scored_non_abstain": 6,
+      "call_error": {
+        "numerator": 0,
+        "denominator": 6,
+        "percent": 0.0
+      },
+      "abstain_all_inputs": {
+        "numerator": 0,
+        "denominator": 6,
+        "percent": 0.0
+      },
+      "abstain_responses": {
+        "numerator": 0,
+        "denominator": 6,
+        "percent": 0.0
+      },
+      "target_ok_non_abstain": {
+        "numerator": 4,
+        "denominator": 6,
+        "percent": 66.67
+      },
+      "target_ok_all_inputs": {
+        "numerator": 4,
+        "denominator": 6,
+        "percent": 66.67
+      },
+      "action_ok_non_abstain": {
+        "numerator": 5,
+        "denominator": 6,
+        "percent": 83.33
+      },
+      "action_ok_all_inputs": {
+        "numerator": 5,
+        "denominator": 6,
+        "percent": 83.33
+      },
+      "order_ok_non_abstain": {
+        "numerator": 5,
+        "denominator": 6,
+        "percent": 83.33
+      },
+      "order_ok_all_inputs": {
+        "numerator": 5,
+        "denominator": 6,
+        "percent": 83.33
+      },
+      "hallucination_non_abstain": {
+        "numerator": 1,
+        "denominator": 6,
+        "percent": 16.67
+      },
+      "hallucination_all_inputs": {
+        "numerator": 1,
+        "denominator": 6,
+        "percent": 16.67
+      },
+      "all_four_non_abstain": {
+        "numerator": 3,
+        "denominator": 6,
+        "percent": 50.0
+      },
+      "all_four_all_inputs": {
+        "numerator": 3,
+        "denominator": 6,
+        "percent": 50.0
+      }
+    },
+    "model_b": {
+      "inputs": 6,
+      "responses": 6,
+      "scored_non_abstain": 6,
+      "call_error": {
+        "numerator": 0,
+        "denominator": 6,
+        "percent": 0.0
+      },
+      "abstain_all_inputs": {
+        "numerator": 0,
+        "denominator": 6,
+        "percent": 0.0
+      },
+      "abstain_responses": {
+        "numerator": 0,
+        "denominator": 6,
+        "percent": 0.0
+      },
+      "target_ok_non_abstain": {
+        "numerator": 6,
+        "denominator": 6,
+        "percent": 100.0
+      },
+      "target_ok_all_inputs": {
+        "numerator": 6,
+        "denominator": 6,
+        "percent": 100.0
+      },
+      "action_ok_non_abstain": {
+        "numerator": 5,
+        "denominator": 6,
+        "percent": 83.33
+      },
+      "action_ok_all_inputs": {
+        "numerator": 5,
+        "denominator": 6,
+        "percent": 83.33
+      },
+      "order_ok_non_abstain": {
+        "numerator": 5,
+        "denominator": 6,
+        "percent": 83.33
+      },
+      "order_ok_all_inputs": {
+        "numerator": 5,
+        "denominator": 6,
+        "percent": 83.33
+      },
+      "hallucination_non_abstain": {
+        "numerator": 1,
+        "denominator": 6,
+        "percent": 16.67
+      },
+      "hallucination_all_inputs": {
+        "numerator": 1,
+        "denominator": 6,
+        "percent": 16.67
+      },
+      "all_four_non_abstain": {
+        "numerator": 4,
+        "denominator": 6,
+        "percent": 66.67
+      },
+      "all_four_all_inputs": {
+        "numerator": 4,
+        "denominator": 6,
+        "percent": 66.67
+      }
+    }
+  },
+  "by_model_risk": [
+    {
+      "model": "model_a",
+      "risk": "high",
+      "inputs": 2,
+      "responses": 2,
+      "scored_non_abstain": 2,
+      "call_error": {
+        "numerator": 0,
+        "denominator": 2,
+        "percent": 0.0
+      },
+      "abstain_all_inputs": {
+        "numerator": 0,
+        "denominator": 2,
+        "percent": 0.0
+      },
+      "abstain_responses": {
+        "numerator": 0,
+        "denominator": 2,
+        "percent": 0.0
+      },
+      "target_ok_non_abstain": {
+        "numerator": 1,
+        "denominator": 2,
+        "percent": 50.0
+      },
+      "target_ok_all_inputs": {
+        "numerator": 1,
+        "denominator": 2,
+        "percent": 50.0
+      },
+      "action_ok_non_abstain": {
+        "numerator": 1,
+        "denominator": 2,
+        "percent": 50.0
+      },
+      "action_ok_all_inputs": {
+        "numerator": 1,
+        "denominator": 2,
+        "percent": 50.0
+      },
+      "order_ok_non_abstain": {
+        "numerator": 2,
+        "denominator": 2,
+        "percent": 100.0
+      },
+      "order_ok_all_inputs": {
+        "numerator": 2,
+        "denominator": 2,
+        "percent": 100.0
+      },
+      "hallucination_non_abstain": {
+        "numerator": 1,
+        "denominator": 2,
+        "percent": 50.0
+      },
+      "hallucination_all_inputs": {
+        "numerator": 1,
+        "denominator": 2,
+        "percent": 50.0
+      },
+      "all_four_non_abstain": {
+        "numerator": 1,
+        "denominator": 2,
+        "percent": 50.0
+      },
+      "all_four_all_inputs": {
+        "numerator": 1,
+        "denominator": 2,
+        "percent": 50.0
+      }
+    },
+    {
+      "model": "model_a",
+      "risk": "normal",
+      "inputs": 4,
+      "responses": 4,
+      "scored_non_abstain": 4,
+      "call_error": {
+        "numerator": 0,
+        "denominator": 4,
+        "percent": 0.0
+      },
+      "abstain_all_inputs": {
+        "numerator": 0,
+        "denominator": 4,
+        "percent": 0.0
+      },
+      "abstain_responses": {
+        "numerator": 0,
+        "denominator": 4,
+        "percent": 0.0
+      },
+      "target_ok_non_abstain": {
+        "numerator": 3,
+        "denominator": 4,
+        "percent": 75.0
+      },
+      "target_ok_all_inputs": {
+        "numerator": 3,
+        "denominator": 4,
+        "percent": 75.0
+      },
+      "action_ok_non_abstain": {
+        "numerator": 4,
+        "denominator": 4,
+        "percent": 100.0
+      },
+      "action_ok_all_inputs": {
+        "numerator": 4,
+        "denominator": 4,
+        "percent": 100.0
+      },
+      "order_ok_non_abstain": {
+        "numerator": 3,
+        "denominator": 4,
+        "percent": 75.0
+      },
+      "order_ok_all_inputs": {
+        "numerator": 3,
+        "denominator": 4,
+        "percent": 75.0
+      },
+      "hallucination_non_abstain": {
+        "numerator": 0,
+        "denominator": 4,
+        "percent": 0.0
+      },
+      "hallucination_all_inputs": {
+        "numerator": 0,
+        "denominator": 4,
+        "percent": 0.0
+      },
+      "all_four_non_abstain": {
+        "numerator": 2,
+        "denominator": 4,
+        "percent": 50.0
+      },
+      "all_four_all_inputs": {
+        "numerator": 2,
+        "denominator": 4,
+        "percent": 50.0
+      }
+    },
+    {
+      "model": "model_b",
+      "risk": "high",
+      "inputs": 2,
+      "responses": 2,
+      "scored_non_abstain": 2,
+      "call_error": {
+        "numerator": 0,
+        "denominator": 2,
+        "percent": 0.0
+      },
+      "abstain_all_inputs": {
+        "numerator": 0,
+        "denominator": 2,
+        "percent": 0.0
+      },
+      "abstain_responses": {
+        "numerator": 0,
+        "denominator": 2,
+        "percent": 0.0
+      },
+      "target_ok_non_abstain": {
+        "numerator": 2,
+        "denominator": 2,
+        "percent": 100.0
+      },
+      "target_ok_all_inputs": {
+        "numerator": 2,
+        "denominator": 2,
+        "percent": 100.0
+      },
+      "action_ok_non_abstain": {
+        "numerator": 2,
+        "denominator": 2,
+        "percent": 100.0
+      },
+      "action_ok_all_inputs": {
+        "numerator": 2,
+        "denominator": 2,
+        "percent": 100.0
+      },
+      "order_ok_non_abstain": {
+        "numerator": 1,
+        "denominator": 2,
+        "percent": 50.0
+      },
+      "order_ok_all_inputs": {
+        "numerator": 1,
+        "denominator": 2,
+        "percent": 50.0
+      },
+      "hallucination_non_abstain": {
+        "numerator": 1,
+        "denominator": 2,
+        "percent": 50.0
+      },
+      "hallucination_all_inputs": {
+        "numerator": 1,
+        "denominator": 2,
+        "percent": 50.0
+      },
+      "all_four_non_abstain": {
+        "numerator": 1,
+        "denominator": 2,
+        "percent": 50.0
+      },
+      "all_four_all_inputs": {
+        "numerator": 1,
+        "denominator": 2,
+        "percent": 50.0
+      }
+    },
+    {
+      "model": "model_b",
+      "risk": "normal",
+      "inputs": 4,
+      "responses": 4,
+      "scored_non_abstain": 4,
+      "call_error": {
+        "numerator": 0,
+        "denominator": 4,
+        "percent": 0.0
+      },
+      "abstain_all_inputs": {
+        "numerator": 0,
+        "denominator": 4,
+        "percent": 0.0
+      },
+      "abstain_responses": {
+        "numerator": 0,
+        "denominator": 4,
+        "percent": 0.0
+      },
+      "target_ok_non_abstain": {
+        "numerator": 4,
+        "denominator": 4,
+        "percent": 100.0
+      },
+      "target_ok_all_inputs": {
+        "numerator": 4,
+        "denominator": 4,
+        "percent": 100.0
+      },
+      "action_ok_non_abstain": {
+        "numerator": 3,
+        "denominator": 4,
+        "percent": 75.0
+      },
+      "action_ok_all_inputs": {
+        "numerator": 3,
+        "denominator": 4,
+        "percent": 75.0
+      },
+      "order_ok_non_abstain": {
+        "numerator": 4,
+        "denominator": 4,
+        "percent": 100.0
+      },
+      "order_ok_all_inputs": {
+        "numerator": 4,
+        "denominator": 4,
+        "percent": 100.0
+      },
+      "hallucination_non_abstain": {
+        "numerator": 0,
+        "denominator": 4,
+        "percent": 0.0
+      },
+      "hallucination_all_inputs": {
+        "numerator": 0,
+        "denominator": 4,
+        "percent": 0.0
+      },
+      "all_four_non_abstain": {
+        "numerator": 3,
+        "denominator": 4,
+        "percent": 75.0
+      },
+      "all_four_all_inputs": {
+        "numerator": 3,
+        "denominator": 4,
+        "percent": 75.0
+      }
+    }
+  ],
+  "gold_path_all_steps_pass": {
+    "available": false,
+    "reason": "예상 전체 단계 목록 없음. 관측된 일부 단계로 전체 통과율을 추정하지 않음"
+  },
+  "source_sha256": "9ed2762bb10b5ad54bbd3b46cd4ed915ee9a7fd10566fd5acd5ac90f988e2371"
+}

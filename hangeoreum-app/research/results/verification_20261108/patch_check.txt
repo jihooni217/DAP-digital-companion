@@ -1,0 +1,3 @@
+git apply --check changes.patch: PASS
+git apply changes.patch: PASS
+Applied code/docs/tests match work copy byte-for-byte. Verification output directory deliberately excluded from patch.

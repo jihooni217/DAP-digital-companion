@@ -1,0 +1,38 @@
+{
+  "run_id": "pipeline_check",
+  "model": "echo",
+  "dataset_kind": "synthetic",
+  "input_sha256": "884a30c12dda9282339c3d974be0af340e53ffd5d17d84d90dd4d224033ba076",
+  "expected_steps": [
+    {
+      "task_id": "T001",
+      "step_no": "1",
+      "gold_action": "tap",
+      "screen_file": "screens/T001_01.png"
+    },
+    {
+      "task_id": "T001",
+      "step_no": "2",
+      "gold_action": "tap",
+      "screen_file": "screens/T001_02.png"
+    },
+    {
+      "task_id": "T001",
+      "step_no": "3",
+      "gold_action": "tap",
+      "screen_file": "screens/T001_03.png"
+    },
+    {
+      "task_id": "T001",
+      "step_no": "4",
+      "gold_action": "tap",
+      "screen_file": "screens/T001_04.png"
+    }
+  ],
+  "task_risks": {
+    "T001": "normal"
+  },
+  "model_id": "echo",
+  "protocol": "gold-history-v2; readiness checked; no prompt/model changes",
+  "created_at": "2026-11-08T20:32:58.514051"
+}

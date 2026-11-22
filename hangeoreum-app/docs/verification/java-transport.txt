@@ -1,0 +1,3 @@
+Note: android/app/src/main/java/kr/ac/daegu/hangeoreum/Link.java uses or overrides a deprecated API.
+Note: Recompile with -Xlint:deprecation for details.
+Java LAN/QR checks passed: 17

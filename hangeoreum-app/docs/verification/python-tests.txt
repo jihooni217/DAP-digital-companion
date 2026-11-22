@@ -1,0 +1,41 @@
+test_ai_failures_leave_pairing_valid_and_recover (test_rebuild.FlowTests.test_ai_failures_leave_pairing_valid_and_recover) ... ok
+test_desktop_export_records_are_complete_and_previous_file_survives_failure (test_rebuild.FlowTests.test_desktop_export_records_are_complete_and_previous_file_survives_failure) ... ok
+test_family_records_deduplicate_same_device_even_after_repair (test_rebuild.FlowTests.test_family_records_deduplicate_same_device_even_after_repair) ... ok
+test_guidance_no_cloud_on_risky_screen_or_task (test_rebuild.FlowTests.test_guidance_no_cloud_on_risky_screen_or_task) ... ok
+test_key_replacement_during_check_invalidates_old_result (test_rebuild.FlowTests.test_key_replacement_during_check_invalidates_old_result) ... ok
+test_laptop_connection_starts_without_key_and_persists_after_test_failure (test_rebuild.FlowTests.test_laptop_connection_starts_without_key_and_persists_after_test_failure) ... ok
+test_live_explanation_is_model_text_for_every_photo_task (test_rebuild.FlowTests.test_live_explanation_is_model_text_for_every_photo_task) ... ok
+test_live_path_sends_clean_image_once_and_does_not_store_content (test_rebuild.FlowTests.test_live_path_sends_clean_image_once_and_does_not_store_content) ... ok
+test_mode_switch_discard_late_result (test_rebuild.FlowTests.test_mode_switch_discard_late_result) ... ok
+test_pair_rate_limit_and_revocation (test_rebuild.FlowTests.test_pair_rate_limit_and_revocation) ... ok
+test_phone_connection_status_requires_authenticated_health (test_rebuild.FlowTests.test_phone_connection_status_requires_authenticated_health) ... ok
+test_ports_and_duplicate_launcher (test_rebuild.FlowTests.test_ports_and_duplicate_launcher) ... ok
+test_practice_multistep_stop_done_and_speech (test_rebuild.FlowTests.test_practice_multistep_stop_done_and_speech) ... ok
+test_practice_rejects_nonfixture_and_privacy_approval (test_rebuild.FlowTests.test_practice_rejects_nonfixture_and_privacy_approval) ... ok
+test_rejected_local_input_keeps_previous_key (test_rebuild.FlowTests.test_rejected_local_input_keeps_previous_key) ... ok
+test_restart_retains_credentials_and_rejects_old_session (test_rebuild.FlowTests.test_restart_retains_credentials_and_rejects_old_session) ... ok
+test_storage_failure_allows_check_for_this_session (test_rebuild.FlowTests.test_storage_failure_allows_check_for_this_session) ... ok
+test_bad_and_incomplete_model_responses_are_distinct (test_rebuild.GeminiTests.test_bad_and_incomplete_model_responses_are_distinct) ... ok
+test_exactly_one_model_guide_with_structured_output (test_rebuild.GeminiTests.test_exactly_one_model_guide_with_structured_output) ... ok
+test_gemini_dns_proxy_tls_timeout (test_rebuild.GeminiTests.test_gemini_dns_proxy_tls_timeout) ... ok
+test_gemini_http_statuses (test_rebuild.GeminiTests.test_gemini_http_statuses) ... ok
+test_key_paste_accepts_wrappers_and_provider_token_punctuation (test_rebuild.GeminiTests.test_key_paste_accepts_wrappers_and_provider_token_punctuation) ... ok
+test_listing_alone_and_wrong_image_answer (test_rebuild.GeminiTests.test_listing_alone_and_wrong_image_answer) ... ok
+test_long_provider_operation_is_bounded (test_rebuild.GeminiTests.test_long_provider_operation_is_bounded) ... ok
+test_paginated_model_listing_image_probe_and_header (test_rebuild.GeminiTests.test_paginated_model_listing_image_probe_and_header) ... ok
+test_photo_probe_skips_retry_for_key_error_and_limits_timeouts_to_two (test_rebuild.GeminiTests.test_photo_probe_skips_retry_for_key_error_and_limits_timeouts_to_two) ... ok
+test_photo_probe_timeout_uses_listed_flash_lite_once (test_rebuild.GeminiTests.test_photo_probe_timeout_uses_listed_flash_lite_once) ... ok
+test_completion_requires_the_right_visible_status (test_rebuild.PolicyTests.test_completion_requires_the_right_visible_status) ... ok
+test_explanation_uses_only_approved_screen_facts (test_rebuild.PolicyTests.test_explanation_uses_only_approved_screen_facts) ... ok
+test_guide_text_uses_only_approved_target_action_and_screen_zone (test_rebuild.PolicyTests.test_guide_text_uses_only_approved_target_action_and_screen_zone) ... ok
+test_hazard_and_unverified_button_stop_without_leaks (test_rebuild.PolicyTests.test_hazard_and_unverified_button_stop_without_leaks) ... ok
+test_kakao_exceptions_still_stop_on_risk_and_ambiguous_controls (test_rebuild.PolicyTests.test_kakao_exceptions_still_stop_on_risk_and_ambiguous_controls) ... ok
+test_kakao_steps_follow_the_screen_and_confirm_recipient (test_rebuild.PolicyTests.test_kakao_steps_follow_the_screen_and_confirm_recipient) ... ok
+test_normal_and_false_positive_cases (test_rebuild.PolicyTests.test_normal_and_false_positive_cases) ... ok
+test_ordinary_fields_and_private_fields_are_distinguished (test_rebuild.PolicyTests.test_ordinary_fields_and_private_fields_are_distinguished) ... ok
+test_photo_format_and_metadata (test_rebuild.PolicyTests.test_photo_format_and_metadata) ... ok
+
+----------------------------------------------------------------------
+Ran 36 tests in 10.308s
+
+OK
