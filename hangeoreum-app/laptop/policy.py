@@ -358,6 +358,11 @@ def assess(task, context, raw):
     if not decision.passed or earlier_gate.LINK.search(target):
         return stopped('gate_stop')
     zone = raw.get('target_zone')
+    # 0.6.9: on a switch row both answers point at the switch on the right, while the words the
+    # user looks for are on the left ("오른쪽 위에 있는 ‘월-금’", 3 real answers). Only the row is
+    # kept; confirm() then drops the column too, because the two answers no longer agree on it.
+    if action == 'toggle' and isinstance(zone, str):
+        zone = next((line[1] for line in ZONES if zone in line), zone)
     location = TARGET_LOCATIONS.get(zone, '') if isinstance(zone, str) else ''
     target_kind = 'icon' if kakao_attach or add_button else 'text'
     caution = f'‘{money_neighbour}’은 누르지 마세요.' if money_neighbour else ''

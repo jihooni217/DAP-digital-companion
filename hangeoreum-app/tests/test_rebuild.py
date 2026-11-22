@@ -713,6 +713,26 @@ class PolicyTests(unittest.TestCase):
         tap = assess(custom_task('알람 켜기'), 'general', visible(visible_targets=labels, target_index=0))
         self.assertTrue(tap['guide_text'].endswith('‘월-금’ 항목을 한 번 눌러 주세요.'))
 
+    def test_a_switch_row_is_placed_by_its_row_only(self):
+        # 0.6.9: both answers pointed at the switch on the right, so the phone said "find the
+        # words ‘월-금’ at the top right" while the words are on the left (3 real answers on
+        # 2026-11-23). For a switch only top / middle / bottom is said.
+        labels = ['월-금', '오전 8:30', '일 토']
+        for zone, box, place in (('top_right', [150, 760, 200, 900], '화면 위쪽'),
+                                 ('right', [480, 760, 520, 900], '화면 가운데'),
+                                 ('bottom_left', [800, 40, 850, 300], '화면 아래쪽')):
+            with self.subTest(zone=zone):
+                first = assess(custom_task('알람 켜기'), 'general', visible(visible_targets=labels, target_index=0,
+                                                                         action='toggle', target_zone=zone))
+                self.assertEqual(first['location'], place)
+                shown = confirm(first, agreed(box_2d=box))
+                self.assertEqual(shown['location'], place)
+                self.assertEqual(shown['guide_text'], f'{place}에 있는 ‘월-금’ 옆의 스위치를 한 번 눌러 주세요.')
+        # Other actions keep left and right when both answers agree, as before.
+        tap = assess(custom_task('알람 켜기'), 'general', visible(visible_targets=labels, target_index=0,
+                                                               target_zone='top_right'))
+        self.assertEqual(confirm(tap, agreed(box_2d=[150, 760, 200, 900]))['location'], '화면 오른쪽 위')
+
     def test_hazard_and_unverified_button_stop_without_leaks(self):
         cases = [
             ('T009', 'general', visible()),
