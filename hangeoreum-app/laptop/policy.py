@@ -61,7 +61,9 @@ STOP_EXPLANATIONS = {
                    '사진을 보고 할 일을 정하는 중 문제가 생겼어요.'),
     'target_missing': ('누를 곳이 선명하게 보이는 화면을 보내 주세요.',
                        '어느 버튼을 말하는지 사진에서 확인하기 어려워요.'),
-    'wrong_screen': ('이전 화면으로 돌아간 뒤 그 화면을 다시 찍어 주세요.',
+    # 0.6.6: the same stop also comes up on the home screen, where there is no screen to go
+    # back to, so the message names both ways out.
+    'wrong_screen': ('이전 화면으로 돌아가거나 그 일을 하는 앱을 연 뒤, 그 화면을 다시 찍어 주세요.',
                      '지금 화면에서는 하려는 일을 이어 가기 어려워 보여요.'),
     'open_first': ('먼저 그 일을 하는 앱이나 메뉴를 열고, 그 화면을 찍어 주세요.',
                    '지금 화면에서는 이 일을 시작할 곳이 보이지 않아요.'),
@@ -108,7 +110,9 @@ WRONG_PLACE = re.compile(r'(화면|곳|페이지|메뉴|단계)[이은는가]?(�
 # 0.6.5: the model stops because another app or menu has to be opened first (for example the
 # home screen for a settings task). "Go back" would be the wrong advice there.
 OPEN_FIRST = re.compile(r'(앱|어플|애플리케이션|설정|메뉴)(을|를)?(먼저)?(열어야|실행해야|켜야|찾아야)'
-                        r'|(앱|어플|애플리케이션|설정|메뉴)(이|가)?(보이지않|없어|없습니다)')
+                        r'|(앱|어플|애플리케이션|설정|메뉴)(이|가)?(보이지않|없어|없습니다)'
+                        # 0.6.6: the model names the home screen as the current screen.
+                        r'|(현재|지금|이)화면[은는](홈|바탕)화면')
 BACK_TARGETS = {'뒤로', '뒤로가기', '이전', '이전으로', '이전화면', '돌아가기', 'back'}
 # 0.6.2: KakaoTalk shows a count on the send button ('1 전송') and puts '송금' in the same
 # attachment menu as '앨범'. Both are handled only inside the KakaoTalk photo task.

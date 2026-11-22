@@ -460,6 +460,35 @@ class PolicyTests(unittest.TestCase):
                         reason='글씨 키우기를 설정하려면 디스플레이 메뉴로 이동해야 합니다.')
         self.assertEqual(assess(TASKS['T002'], 'settings', model)['reason_code'], 'wrong_screen')
 
+    def test_a_not_here_stop_also_fits_the_home_screen(self):
+        # 0.6.6: on the home screen the model stopped with "this is not the KakaoTalk screen" and
+        # the user read "go back to the previous screen", which the home screen does not have
+        # (2 of 4 real answers, 2026-11-23). The wording alone cannot tell the home screen from
+        # another page inside an app, so the message names both ways out.
+        labels = ['Play Store', 'Gmail', 'Photos', 'YouTube']
+        model = visible(visible_targets=labels, target_index=-1, action='stop',
+                        reason='현재 카카오톡 화면이 아니므로 작업을 계속할 수 없습니다.')
+        result = assess(TASKS['T001'], 'general', model)
+        self.assertEqual((result['outcome'], result['reason_code']), ('stop', 'wrong_screen'))
+        self.assertIn('돌아가거나', result['message'])
+        self.assertIn('앱을 연 뒤', result['message'])
+        # When the model itself names the home screen, the open-first message is the exact one.
+        for reason in ('현재 화면은 홈 화면이며 카카오톡 화면이 아닙니다.', '지금 화면은 홈 화면입니다.',
+                       '이 화면은 바탕 화면이라 글씨 크기를 바꿀 수 없습니다.'):
+            with self.subTest(reason=reason):
+                model = visible(visible_targets=labels, target_index=-1, action='stop', reason=reason)
+                result = assess(TASKS['T001'], 'general', model)
+                self.assertEqual((result['outcome'], result['reason_code']), ('stop', 'open_first'))
+        # A settings item called '홈 화면' is not the current screen: the stop stays as it was.
+        model = visible(visible_targets=['홈 화면', '잠금 화면', '배경화면'], target_index=-1, action='stop',
+                        reason='홈 화면 메뉴는 와이파이 설정 화면이 아닙니다.')
+        self.assertEqual(assess(TASKS['T005'], 'settings', model)['reason_code'], 'wrong_screen')
+        # A tap answer on the home screen is still an ordinary guide.
+        home = ['Play Store', '설정', 'Photos']
+        result = assess(TASKS['T002'], 'general', visible(visible_targets=home, target_index=1,
+                                                         reason='현재 화면은 홈 화면이므로 설정을 눌러 들어갑니다.'))
+        self.assertEqual((result['outcome'], result['target']), ('guide', '설정'))
+
     def test_a_stop_that_says_not_here_in_other_words_is_also_wrong_screen(self):
         # 0.6.3: reasons recorded from Gemini 3.5 Flash-Lite on 2026-11-23. Before, the last two
         # got the general "take the photo again" message.
