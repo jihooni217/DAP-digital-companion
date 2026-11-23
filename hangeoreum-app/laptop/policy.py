@@ -18,6 +18,11 @@ RISK_CODES = {
 ACTIONS = {'tap': '한 번 눌러 주세요.', 'long_press': '길게 눌러 주세요.', 'toggle': '한 번 눌러 바꿔 주세요.',
            # 0.6.4: a slider or its unlabeled +/- stepper, named by the slider's own label.
            'increase': '+ 단추나 막대로 한 칸 키워 주세요.', 'decrease': '- 단추나 막대로 한 칸 줄여 주세요.'}
+# 0.6.12: on a real Galaxy the font size bar has no text of its own (only a small and a large
+# 'A'), so the model named the font ('SamsungOne') instead. The model may now list such a bar
+# under this one fixed name. It is accepted only in the font size task with increase/decrease.
+FONT_BAR = '글자 크기 막대'
+BAR_ACTIONS = {'increase': '오른쪽으로 한 칸 옮겨 주세요.', 'decrease': '왼쪽으로 한 칸 옮겨 주세요.'}
 # The inherited gate modules know only their own action words. Moving a slider is a swipe there.
 GATE_ACTIONS = {'increase': 'swipe', 'decrease': 'swipe'}
 # 0.6.8: in the clock app, tapping the words of an alarm row opens it instead of switching it
@@ -322,6 +327,9 @@ def assess(task, context, raw):
     target_key = norm(target)
     if target_key in BACK_TARGETS:
         return stopped('wrong_screen')
+    font_bar = target_key == norm(FONT_BAR)
+    if font_bar and not (task['id'] == 'T002' and action in BAR_ACTIONS):
+        return target_missing
     # 0.6.1: the page title is not a control, even though its text is in the photo.
     title = raw.get('screen_title')
     if isinstance(title, str) and title.strip() and norm(title) == target_key:
@@ -364,16 +372,21 @@ def assess(task, context, raw):
     if action == 'toggle' and isinstance(zone, str):
         zone = next((line[1] for line in ZONES if zone in line), zone)
     location = TARGET_LOCATIONS.get(zone, '') if isinstance(zone, str) else ''
-    target_kind = 'icon' if kakao_attach or add_button else 'text'
+    # 0.6.12: the bar is not text. The phone app (0.6.10) says "글자를 찾아" for 'text', so it is
+    # sent as 'icon' ("버튼을 찾아").
+    target_kind = 'icon' if kakao_attach or add_button or font_bar else 'text'
     caution = f'‘{money_neighbour}’은 누르지 마세요.' if money_neighbour else ''
-    guide_text = compose(target, ACTIONS[action], location, target_kind, kakao_send, caution)
+    instruction = BAR_ACTIONS[action] if font_bar else ACTIONS[action]
+    guide_text = compose(target, instruction, location, target_kind, kakao_send, caution)
     clue = reason_clue(task, raw, labels, target)
     evidence = f'사진에 ‘{target}’ 표시가 보여요.'
     if clue:
         evidence = f'사진에 ‘{clue}’, ‘{target}’ 표시가 함께 보여요.'
+    if font_bar:
+        evidence = '사진에 글자 크기를 바꾸는 막대가 보여요.'
     return add_model_explanation({
         'outcome': 'guide', 'target': target, 'target_kind': target_kind,
-        'check_recipient': kakao_send, 'instruction': ACTIONS[action],
+        'check_recipient': kakao_send, 'instruction': instruction,
         'location': location, 'caution': caution, 'guide_text': guide_text, 'speech': guide_text,
         'explanation': evidence, 'explanation_source': 'model_evidence',
     }, raw, target=target, clue=clue)
@@ -385,6 +398,8 @@ def compose(target, instruction, location, target_kind, check_recipient, caution
     text = f'{prefix}‘{target}’ {noun}을 {instruction}'
     if instruction == ACTIONS['toggle'] and target_kind == 'text' and not check_recipient:
         text = f'{prefix}‘{target}’ {SWITCH_INSTRUCTION}'
+    if target == FONT_BAR and instruction in BAR_ACTIONS.values():
+        text = f'{prefix}{FONT_BAR}를 {instruction}'
     if check_recipient:
         text = f'받는 사람과 고른 사진이 맞으면 {text}'
     return f'{text} {caution}' if caution else text

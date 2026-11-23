@@ -22,7 +22,8 @@ sys.path.insert(0, str(ROOT / 'laptop'))
 from api import Server
 from entry import acquire
 from errors import Problem
-from gemini import FIXED_MODEL, Gemini, GUIDE_SCHEMA, PROMPT, VERIFY_SCHEMA, normalize_key, transport_code
+from gemini import (FIXED_MODEL, Gemini, GUIDE_SCHEMA, PROMPT, VERIFY_PROMPT, VERIFY_SCHEMA, normalize_key,
+                    transport_code)
 from photos import ASSETS, clean_photo, probe
 from policy import TASKS, assess, confirm, custom_task, zone_from_box
 from service import Service
@@ -403,6 +404,50 @@ class PolicyTests(unittest.TestCase):
         send = assess(TASKS['T001'], 'general', visible(visible_targets=['사진 묶어보내기', '1 전송'], target_index=1,
                                                          action='increase', kakao_photo_stage='photo_selected'))
         self.assertEqual((send['outcome'], send['reason_code']), ('stop', 'target_missing'))
+
+    def test_real_galaxy_screens_recorded_on_1123(self):
+        # 0.6.12: two screens of a real Galaxy S25 (One UI 9.0) stopped in 0.6.11 on 2026-11-23.
+        # The font size bar has no text of its own (only a small and a large 'A'); the model chose
+        # the font name 'SamsungOne' (2 of 2). The bar may now be listed under one fixed name.
+        rule = ' '.join(PROMPT.split())
+        self.assertIn("list the bar as '글자 크기 막대'", rule)
+        self.assertIn("a font size slider bar itself if the target is '글자 크기 막대'", ' '.join(VERIFY_PROMPT.split()))
+        labels = ['SamsungOne', '글자 굵게', '글자 크기 막대']
+        up = assess(TASKS['T002'], 'unknown', visible(visible_targets=labels, target_index=2, action='increase',
+                                                       target_zone='bottom', screen_title='글자 크기와 스타일'))
+        self.assertEqual((up['outcome'], up['target'], up['target_kind']), ('guide', '글자 크기 막대', 'icon'))
+        self.assertEqual(up['guide_text'], '화면 아래쪽에 있는 글자 크기 막대를 오른쪽으로 한 칸 옮겨 주세요.')
+        self.assertEqual(up['explanation'], '사진에 글자 크기를 바꾸는 막대가 보여요.')
+        shown = confirm(up, agreed(box_2d=[831, 29, 923, 970]))
+        self.assertEqual(shown['guide_text'], '화면 아래쪽에 있는 글자 크기 막대를 오른쪽으로 한 칸 옮겨 주세요.')
+        down = assess(TASKS['T002'], 'unknown', visible(visible_targets=labels, target_index=2, action='decrease'))
+        self.assertTrue(down['guide_text'].endswith('글자 크기 막대를 왼쪽으로 한 칸 옮겨 주세요.'))
+        # The name is accepted nowhere else: not with a tap, and not in another task.
+        for task, action in (('T002', 'tap'), ('T005', 'increase'), ('T001', 'increase')):
+            with self.subTest(task=task, action=action):
+                result = assess(TASKS[task], 'unknown', visible(visible_targets=labels, target_index=2, action=action))
+                self.assertEqual((result['outcome'], result['reason_code']), ('stop', 'target_missing'))
+        # The font name the model used to choose is still an ordinary label: the second check stops it.
+        font = assess(TASKS['T002'], 'unknown', visible(visible_targets=labels, target_index=0, action='increase'))
+        self.assertEqual(confirm(font, agreed(helps_task=False))['reason_code'], 'second_check')
+        # The real KakaoTalk attachment panel shows recent photos and a greyed-out '전송' above the
+        # menu rows. The model read it as a picker and chose '전송' with no photo selected (1 of 2).
+        self.assertIn("still attachment_menu: choose the menu row '사진' or '앨범', never '전송'", rule)
+        self.assertIn('shown by a check mark or a number on its thumbnail', rule)
+        panel = ['최근 사진', '전송', '사진', '보이스톡', '선물하기', '송금']
+        wrong = assess(TASKS['T001'], 'unknown', visible(visible_targets=panel, target_index=1,
+                                                          kakao_photo_stage='photo_selected'))
+        self.assertEqual((wrong['outcome'], wrong['reason_code']), ('stop', 'risky_money'))
+        right = assess(TASKS['T001'], 'unknown', visible(visible_targets=panel, target_index=2,
+                                                          kakao_photo_stage='attachment_menu', target_zone='bottom_left'))
+        self.assertEqual(right['outcome'], 'guide')
+        self.assertTrue(right['guide_text'].endswith('‘사진’ 항목을 한 번 눌러 주세요. ‘송금’은 누르지 마세요.'))
+        # The money rule is unchanged: choosing '송금' itself, or the strip's heading, still stops.
+        for index in (0, 5):
+            with self.subTest(index=index):
+                result = assess(TASKS['T001'], 'unknown', visible(visible_targets=panel, target_index=index,
+                                                                   kakao_photo_stage='attachment_menu'))
+                self.assertEqual((result['outcome'], result['reason_code']), ('stop', 'risky_money'))
 
     def test_a_permission_dialog_stops_with_its_own_words(self):
         # 0.6.4: before, the model called it 'authentication' and the user read a password warning.
