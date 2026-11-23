@@ -474,6 +474,27 @@ class PolicyTests(unittest.TestCase):
                     screen_risk='financial', kakao_photo_stage='photo_picker'))
                 self.assertEqual((result['outcome'], result['reason_code']), ('stop', 'risky_money'))
 
+    def test_the_second_check_knows_the_real_kakao_send_button(self):
+        # 0.6.14: on the real picker with two photos selected the first answer chose '2 전송', and
+        # the second check said it did not help (3 of 3 reasons named '사진 묶어보내기' as the step).
+        check = ' '.join(VERIFY_PROMPT.split())
+        self.assertIn("'사진 묶어보내기' is an option to check, not a send button", check)
+        self.assertIn("such as '1 전송' or '2 전송') is the correct next step", check)
+        # The first wording alone made the check agree to '전송' on a picker with nothing selected
+        # (2 of 2; 0.6.13 refused it 2 of 2), so the unselected case is spelled out as well.
+        self.assertIn("If every thumbnail shows only an empty circle, nothing is selected and '전송' is not", check)
+        # The judgement is unchanged: '2 전송' is guided only with a selected photo, with the
+        # recipient check, and the second check can still stop it.
+        labels = ['전체보기 4501', '2 전송', '사진 묶어보내기']
+        send = assess(TASKS['T001'], 'unknown', visible(visible_targets=labels, target_index=1,
+                                                         kakao_photo_stage='photo_selected', target_zone='top_right'))
+        self.assertEqual((send['outcome'], send['check_recipient']), ('guide', True))
+        self.assertTrue(send['guide_text'].startswith('받는 사람과 고른 사진이 맞으면'))
+        self.assertEqual(confirm(send, agreed(helps_task=False))['reason_code'], 'second_check')
+        early = assess(TASKS['T001'], 'unknown', visible(visible_targets=labels, target_index=1,
+                                                          kakao_photo_stage='photo_picker'))
+        self.assertEqual(early['outcome'], 'stop')
+
     def test_a_permission_dialog_stops_with_its_own_words(self):
         # 0.6.4: before, the model called it 'authentication' and the user read a password warning.
         said = assess(TASKS['T003'], 'general', visible(visible_targets=['Allow', "Don't allow"], target_index=-1,

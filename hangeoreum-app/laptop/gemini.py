@@ -56,6 +56,10 @@ When the proposed action is increase or decrease, the label of a slider or stepp
 helps_task: from THIS screen, is doing the proposed action on that target the correct next
 step toward the task? Answer false if another visible control is clearly the right next step,
 or if this is not a screen where the task can continue.
+KakaoTalk photo picker: '사진 묶어보내기' is an option to check, not a send button. If a
+thumbnail shows a check mark or a number, the '전송' button (it may show the count, such as
+'1 전송' or '2 전송') is the correct next step. If every thumbnail shows only an empty circle,
+nothing is selected and '전송' is not the next step.
 box_2d: the bounding box of the target as [ymin, xmin, ymax, xmax], each normalized to 0-1000
 of the image height and width. Use an empty list if the target is not visible.'''
 
