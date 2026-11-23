@@ -89,9 +89,30 @@ final class Ui {
         return item;
     }
 
+    /**
+     * 0.6.10: Android may end a line between any two Korean syllables, so a sentence came out
+     * as "그 화면" / "을 다시 찍어". A word joiner (U+2060, drawn as nothing) between the
+     * characters of each word leaves the spaces as the only places to break. A word wider
+     * than the line is still broken by the system. Speech uses the original sentence.
+     */
+    static String keepWords(String value) {
+        if (value == null || value.indexOf(' ') < 0) return value;
+        StringBuilder out = new StringBuilder(value.length() * 2);
+        int previous = -1;
+        for (int i = 0; i < value.length(); ) {
+            int point = value.codePointAt(i);
+            if (previous != -1 && !Character.isWhitespace(previous) && !Character.isWhitespace(point))
+                out.append((char) 0x2060);
+            out.appendCodePoint(point);
+            previous = point;
+            i += Character.charCount(point);
+        }
+        return out.toString();
+    }
+
     TextView text(String value, int size, int color, boolean bold) {
         TextView item = new TextView(activity);
-        item.setText(value);
+        item.setText(keepWords(value));
         textSize(item, size);
         item.setTextColor(color);
         item.setLineSpacing(height(3), 1);
