@@ -123,6 +123,10 @@ show a strip of recent photos and a greyed-out '전송' button above menu rows s
 the menu row '사진' or '앨범', never '전송', a thumbnail or the heading of the strip. A '송금'
 row there is only a menu entry: keep screen_risk normal and never choose it. Use photo_picker
 before any photo is selected and stop if choosing which picture needs the user's judgment.
+A full-screen grid of photos with a title such as '전체보기' and a count, a '전송' button and
+'사진 묶어보내기' is photo_picker. Text that appears inside a photo or screenshot thumbnail is
+picture content, not a control: never list it in visible_targets and never use it to set
+screen_risk.
 Use photo_selected only if a photo is visibly selected in the picker, shown by a check mark
 or a number on its thumbnail. Choose the exact
 visible '보내기' or '전송' label only in that case. For other screens use other.

@@ -85,7 +85,8 @@ STOP_EXPLANATIONS = {
                      'AI가 고른 곳을 한 번 더 확인했는데 맞는지 분명하지 않았어요.'),
     'second_check_failed': ('잠시 뒤 같은 사진으로 다시 해 주세요.',
                             'AI가 고른 곳을 한 번 더 확인하지 못했어요.'),
-    'choose_photo': ('카톡에서 보낼 사진 한 장을 고른 뒤 새 화면을 보내 주세요.',
+    # 0.6.13: no longer says "one photo"; the user may want to send several.
+    'choose_photo': ('카톡에서 보내고 싶으신 사진을 고른 뒤 새 화면을 보내 주세요.',
                      '사진을 고르는 화면이에요. 보낼 사진은 직접 골라야 해요.'),
     'gate_stop': ('앱 이름과 버튼을 확인해 주세요.',
                   '이 버튼을 눌렀을 때 어디로 이어질지 확인하기 어려워요.'),
@@ -136,6 +137,8 @@ SECRET_ENTRY = re.compile(r'비밀번호|패스워드|password|인증|otp|핀번
 KAKAO_SEND_LABEL = re.compile(r'\d{0,2}(보내기|전송)')
 KAKAO_ALBUM = {'앨범', '사진'}
 KAKAO_MENU_MONEY = {'송금'}
+# 0.6.13: buttons that only a KakaoTalk photo picker shows (normalized).
+PICKER_BUTTONS = {'전송', '사진묶어보내기'}
 ZONES = (('top_left', 'top', 'top_right'), ('left', 'center', 'right'),
          ('bottom_left', 'bottom', 'bottom_right'))
 
@@ -269,10 +272,17 @@ def assess(task, context, raw):
         or not isinstance(reason, str) or not 1 <= len(reason) <= 140
         or any(ord(c) < 32 for c in reason)):
         return malformed
-    if risk != 'normal':
-        return private_stop(labels) if risk == 'authentication' else stopped(RISK_CODES[risk])
     stage = raw.get('kakao_photo_stage')
     kakao_screen = task['id'] == 'T001' and context in {'general', 'unknown'}
+    # 0.6.13: on a real Galaxy the KakaoTalk picker ('전체보기 4501') stopped with the money words,
+    # most likely read from text inside the photos (a screenshot of a money stop, a bank ad).
+    # The answer is a stop either way; when the model itself stops because no photo is picked yet
+    # and the picker's own buttons are listed, the user is told to pick a photo instead.
+    if (action == 'stop' and kakao_screen and stage == 'photo_picker'
+            and {norm(label) for label in labels} & PICKER_BUTTONS):
+        return stopped('choose_photo')
+    if risk != 'normal':
+        return private_stop(labels) if risk == 'authentication' else stopped(RISK_CODES[risk])
     # 0.6.2: in KakaoTalk's attachment menu '송금' sits beside '앨범'. Choosing the album
     # there is not a money step, so that one neighbour does not stop the photo task.
     album_step = (kakao_screen and stage == 'attachment_menu' and action == 'tap'

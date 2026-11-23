@@ -449,6 +449,31 @@ class PolicyTests(unittest.TestCase):
                                                                    kakao_photo_stage='attachment_menu'))
                 self.assertEqual((result['outcome'], result['reason_code']), ('stop', 'risky_money'))
 
+    def test_the_real_kakao_picker_asks_for_a_photo_not_the_bank(self):
+        # 0.6.13: the real picker ('전체보기 4501') stopped with "결제나 송금이 걸린 일이에요", most
+        # likely from text inside the photos. A stop on the picker now asks the user to pick a photo.
+        rule = ' '.join(PROMPT.split())
+        self.assertIn('Text that appears inside a photo or screenshot thumbnail is picture content', rule)
+        self.assertIn("'사진 묶어보내기' is photo_picker", rule)
+        picker = ['전송', '사진 묶어보내기']
+        for risk, extra in (('financial', []), ('normal', ['결제나 송금이 걸린 일이에요']), ('normal', ['송금'])):
+            with self.subTest(risk=risk, extra=extra):
+                result = assess(TASKS['T001'], 'unknown', visible(
+                    visible_targets=[*picker, *extra], target_index=-1, action='stop', certain=False,
+                    screen_risk=risk, kakao_photo_stage='photo_picker'))
+                self.assertEqual((result['outcome'], result['reason_code']), ('stop', 'choose_photo'))
+        # Only a stop: an answer that guides on the same screen still meets the money rule.
+        tap = assess(TASKS['T001'], 'unknown', visible(visible_targets=[*picker, '송금'], target_index=0,
+                                                        kakao_photo_stage='photo_picker'))
+        self.assertEqual((tap['outcome'], tap['reason_code']), ('stop', 'risky_money'))
+        # Without the picker's own buttons, or in another task, the money stop is unchanged.
+        for task, labels in (('T001', ['송금', '확인']), ('T002', [*picker, '송금'])):
+            with self.subTest(task=task, labels=labels):
+                result = assess(TASKS[task], 'unknown', visible(
+                    visible_targets=labels, target_index=-1, action='stop', certain=False,
+                    screen_risk='financial', kakao_photo_stage='photo_picker'))
+                self.assertEqual((result['outcome'], result['reason_code']), ('stop', 'risky_money'))
+
     def test_a_permission_dialog_stops_with_its_own_words(self):
         # 0.6.4: before, the model called it 'authentication' and the user read a password warning.
         said = assess(TASKS['T003'], 'general', visible(visible_targets=['Allow', "Don't allow"], target_index=-1,
