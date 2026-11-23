@@ -383,6 +383,16 @@ class PolicyTests(unittest.TestCase):
         rule = ' '.join(PROMPT.split())
         self.assertIn('only when the bar itself or its + and - buttons are drawn on this screen', rule)
         self.assertIn('opens the control on another screen needs tap', rule)
+        # 0.6.11: two more answers recorded on 2026-11-23. On the first settings screen the model
+        # sometimes joined a row's title and its description into one label
+        # ('디스플레이 및 터치 어두운 테마, 글꼴 크기, 터치'), and the comma stopped it (3 of 8).
+        # On the date page it chose the greyed-out ‘시간’ row (4 of 4, all stopped by the second
+        # check). The label rule itself is unchanged: such a joined label still stops.
+        self.assertIn("use only the title as that row's label", rule)
+        self.assertIn('A greyed-out row is switched off and cannot be used: never choose it', rule)
+        joined = '디스플레이 및 터치 어두운 테마, 글꼴 크기, 터치'
+        stopped_answer = assess(TASKS['T002'], 'settings', visible(visible_targets=['설정 검색', joined], target_index=1))
+        self.assertEqual((stopped_answer['outcome'], stopped_answer['reason_code']), ('stop', 'target_missing'))
         # The safety rules still come first: a money or password label on the screen stops it.
         for extra, code in (('결제', 'risky_money'), ('비밀번호', 'risky_private')):
             with self.subTest(extra=extra):
