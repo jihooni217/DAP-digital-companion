@@ -542,6 +542,79 @@ class PolicyTests(unittest.TestCase):
                                                                    kakao_photo_stage=stage))
                 self.assertEqual(result['outcome'], expected)
 
+    def test_a_settings_menu_named_after_payment_does_not_stop_the_wifi_task(self):
+        # 0.6.16: real Galaxy, Settings > 연결 (2026-11-24). The model chose 'Wi-Fi' and the menu
+        # name 'NFC 및 비접촉 결제' stopped the task with the bank message (3 of 3 real answers).
+        menu = ['Wi-Fi', '블루투스', 'NFC 및 비접촉 결제', '초광대역 (UWB)', '비행기 탑승 모드', 'SIM 관리자',
+                '모바일 네트워크', '데이터 사용', '모바일 핫스팟 및 테더링', '기타 연결 설정']
+        wifi = dict(visible_targets=menu, target_index=0, screen_title='연결',
+                    reason='와이파이 설정을 위해 Wi-Fi 메뉴를 선택합니다.')
+        for task, context in (('T005', 'unknown'), ('T005', 'settings'), ('T002', 'settings')):
+            with self.subTest(task=task, context=context):
+                guide = assess(TASKS[task], context, visible(**wifi))
+                self.assertEqual((guide['outcome'], guide['target']), ('guide', 'Wi-Fi'))
+                self.assertEqual(guide['caution'], '')
+                self.assertEqual(confirm(guide, agreed(helps_task=False))['reason_code'], 'second_check')
+        # Everything else about the money rule stays as it was.
+        for change, task, context in (
+            ({'target_index': 2}, 'T005', 'unknown'),                          # the payment menu itself
+            ({'visible_targets': [*menu, '결제']}, 'T005', 'unknown'),         # a second money label
+            ({'visible_targets': [*menu, '송금']}, 'T005', 'unknown'),
+            ({'visible_targets': ['Wi-Fi', 'NFC 결제']}, 'T005', 'unknown'),   # another name with the word
+            ({}, 'T003', 'unknown'),                                           # not a settings task
+            ({}, 'T004', 'unknown'),
+            ({}, 'T005', 'general'),                                           # not a settings screen
+            ({'screen_risk': 'financial'}, 'T005', 'unknown'),                 # the model itself says money
+        ):
+            with self.subTest(change=change, task=task, context=context):
+                result = assess(TASKS[task], context, visible(**{**wifi, **change}))
+                self.assertEqual((result['outcome'], result['reason_code']), ('stop', 'risky_money'))
+        # A stop answer on that list is the model's own stop, not a money stop.
+        stop = assess(TASKS['T005'], 'unknown', visible(**{**wifi, 'action': 'stop', 'target_index': -1,
+                                                          'reason': '와이파이 화면이 아닙니다.'}))
+        self.assertEqual((stop['outcome'], stop['reason_code']), ('stop', 'wrong_screen'))
+
+    def test_the_phone_keypad_asks_for_the_contacts_screen(self):
+        # 0.6.16: real Galaxy phone app, keypad page, "save a phone number" (2026-11-24). Three real
+        # answers gave three different stops (second_check, wrong_screen, uncertain).
+        tabs = ['연락처', '키패드', '최근기록', '설정']
+        keys = ['1', '2', '3', '4', '5', '6', '7', '8', '9', '*', '0', '#']
+        for answer in (
+            dict(visible_targets=['궁금한 맛집 전화번호도 검색 한번으로', *keys, *tabs], target_index=14,
+                 reason='전화번호 저장을 위해 연락처 화면으로 이동해야 해요.'),                # chose the '키패드' tab
+            dict(visible_targets=tabs, target_index=-1, action='stop',
+                 reason='전화번호를 입력하는 키패드 화면이에요. 연락처 화면으로 이동해야 해요.'),
+            dict(visible_targets=tabs, target_index=-1, action='stop', certain=False,
+                 reason='전화번호를 입력하는 키패드 화면이에요. 연락처 저장 화면으로 이동해 주세요.'),
+            dict(visible_targets=[*keys, *tabs], target_index=12, action='long_press',
+                 reason='연락처 탭으로 이동합니다.'),                                          # not a plain tap
+        ):
+            with self.subTest(answer=answer):
+                result = assess(TASKS['T003'], 'unknown', visible(**answer))
+                self.assertEqual((result['outcome'], result['reason_code']), ('stop', 'open_contacts'))
+                self.assertIn('연락처', result['message'])
+                self.assertEqual(result['explanation_source'], 'rule')
+        # The contacts tab of the same app lists the add button: it is guided as before.
+        contacts = ['연락처 검색', '+', *tabs]
+        add = assess(TASKS['T003'], 'unknown', visible(visible_targets=contacts, target_index=1,
+                                                      reason='전화번호를 저장하려면 더하기 버튼을 눌러야 해요.'))
+        self.assertEqual((add['outcome'], add['target']), ('guide', '+'))
+        # A tap on the '연락처' tab of the keypad page is the right next step: an ordinary guide.
+        tab = assess(TASKS['T003'], 'unknown', visible(visible_targets=[*keys, *tabs], target_index=12,
+                                                      target_zone='bottom', reason='연락처 탭으로 이동합니다.'))
+        self.assertEqual((tab['outcome'], tab['target']), ('guide', '연락처'))
+        self.assertEqual(confirm(tab, agreed(helps_task=False))['reason_code'], 'second_check')
+        # Tabs alone, with nothing that says keypad, are not enough.
+        plain = assess(TASKS['T003'], 'unknown', visible(visible_targets=tabs, target_index=0,
+                                                        reason='연락처 탭으로 이동합니다.'))
+        self.assertEqual(plain['outcome'], 'guide')
+        # Other tasks and risky screens keep their own stops.
+        other = assess(TASKS['T001'], 'unknown', visible(visible_targets=[*keys, *tabs], target_index=-1,
+                                                        action='stop', reason='키패드 화면은 카카오톡 화면이 아닙니다.'))
+        self.assertEqual((other['outcome'], other['reason_code']), ('stop', 'wrong_screen'))
+        money = assess(TASKS['T003'], 'unknown', visible(visible_targets=[*keys, *tabs, '송금'], target_index=13))
+        self.assertEqual((money['outcome'], money['reason_code']), ('stop', 'risky_money'))
+
     def test_a_stop_that_asks_for_another_app_first_says_so(self):
         # 0.6.5: on the home screen the model said "open the Settings app", and the user read
         # "take the photo again so the app name shows" (2026-11-23).

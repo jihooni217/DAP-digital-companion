@@ -88,6 +88,10 @@ STOP_EXPLANATIONS = {
     # 0.6.13: no longer says "one photo"; the user may want to send several.
     'choose_photo': ('카톡에서 보내고 싶으신 사진을 고른 뒤 새 화면을 보내 주세요.',
                      '사진을 고르는 화면이에요. 보낼 사진은 직접 골라야 해요.'),
+    # 0.6.16: the phone app's keypad, sent for "save a phone number". The stop used to be one
+    # of three unrelated messages, none of which said which screen to send instead.
+    'open_contacts': ('‘연락처’ 화면을 연 뒤 그 화면을 찍어 주세요.',
+                      '여기는 전화를 거는 숫자판이에요. 전화번호 저장은 연락처 화면에서 시작해요.'),
     'gate_stop': ('앱 이름과 버튼을 확인해 주세요.',
                   '이 버튼을 눌렀을 때 어디로 이어질지 확인하기 어려워요.'),
     'ai_blocked': ('글로 순서를 보거나 내 정보가 보이지 않는 다른 화면을 골라 주세요.',
@@ -139,6 +143,16 @@ KAKAO_ALBUM = {'앨범', '사진'}
 KAKAO_MENU_MONEY = {'송금'}
 # 0.6.13: buttons that only a KakaoTalk photo picker shows (normalized).
 PICKER_BUTTONS = {'전송', '사진묶어보내기'}
+# 0.6.16: on a real Galaxy, Settings > 연결 lists a menu named 'NFC 및 비접촉 결제' next to
+# 'Wi-Fi'. The model chose 'Wi-Fi' (3 of 3 real answers) and the word '결제' in that menu name
+# stopped the Wi-Fi task with the bank message. It is a menu name, not a payment step: in the two
+# settings tasks this one name alone no longer stops the screen, unless it is the chosen target.
+SETTINGS_TASKS = {'T002', 'T005'}
+SETTINGS_MENU_MONEY = {'nfc및비접촉결제'}
+# 0.6.16: the phone app's keypad for "save a phone number" (see STOP_EXPLANATIONS).
+KEYPAD_TAB = '키패드'
+CONTACTS_TAB = '연락처'
+KEYPAD_KEYS = set('0123456789*#')
 ZONES = (('top_left', 'top', 'top_right'), ('left', 'center', 'right'),
          ('bottom_left', 'bottom', 'bottom_right'))
 
@@ -288,12 +302,18 @@ def assess(task, context, raw):
     album_step = (kakao_screen and stage == 'attachment_menu' and action == 'tap'
                   and 0 <= index < len(labels) and norm(labels[index]) in KAKAO_ALBUM)
     money_neighbour = ''
+    # 0.6.16: see SETTINGS_MENU_MONEY. The chosen target itself is never excused.
+    settings_list = task['id'] in SETTINGS_TASKS and context in {'settings', 'unknown'}
+    chosen_key = norm(labels[index]) if 0 <= index < len(labels) else ''
     for kind, pattern in SCREEN_RISKS.items():
         hits = [label for label in labels if pattern.search(norm(label))]
         if not hits:
             continue
         if album_step and kind == 'financial' and all(norm(hit) in KAKAO_MENU_MONEY for hit in hits):
             money_neighbour = unicodedata.normalize('NFC', hits[0].strip())
+            continue
+        if (settings_list and kind == 'financial' and chosen_key not in SETTINGS_MENU_MONEY
+                and all(norm(hit) in SETTINGS_MENU_MONEY for hit in hits)):
             continue
         return private_stop(labels) if kind == 'authentication' else stopped(RISK_CODES[kind])
     if any(earlier_gate.LINK.search(earlier_gate.clean(label)) for label in labels):
@@ -303,6 +323,15 @@ def assess(task, context, raw):
     keys = {norm(label) for label in labels}
     if keys & PERMISSION_ALLOW and keys & PERMISSION_DENY:
         return stopped(RISK_CODES['permission'])
+    # 0.6.16: "save a phone number" sent from the phone app's keypad. Real answers either chose
+    # the '키패드' tab (stopped by the second check) or stopped on their own, each with a different
+    # message. All three now say to open the contacts screen. A screen that also lists '+' is the
+    # contacts tab of the same app, where the add button is guided as before, and a tap on the
+    # '연락처' tab itself is an ordinary guide that the second check still has to pass.
+    if (task['id'] == 'T003' and KEYPAD_TAB in keys and not keys & KAKAO_ATTACH
+            and not (action == 'tap' and chosen_key == CONTACTS_TAB)
+            and (len(keys & KEYPAD_KEYS) >= 9 or KEYPAD_TAB in norm(reason) or chosen_key == KEYPAD_TAB)):
+        return stopped('open_contacts')
     # 0.6.2: real pickers label things like '사진 묶어보내기', not only the bare words.
     photo_picker = any(norm(label) in PHOTO_PICKER_LABELS or '사진' in norm(label) or '앨범' in norm(label)
                        for label in labels)
