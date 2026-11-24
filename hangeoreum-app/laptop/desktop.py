@@ -31,7 +31,7 @@ class Desktop:
         self.server = Server(self.service)
         self.server.start()
         self.window = tk.Tk()
-        self.window.title('한걸음 0.6.14 · 3.5 Flash-Lite')
+        self.window.title('한걸음 0.6.15 · 3.5 Flash-Lite')
         self.window.geometry('640x780')
         self.window.minsize(465, 450)
         self.window.configure(bg=BG)

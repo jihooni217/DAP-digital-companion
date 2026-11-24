@@ -151,7 +151,9 @@ to false. The reason may describe the screen in one short Korean sentence; never
 For every task, write screen_explanation in your own words, in one or two short declarative
 Korean sentences in friendly plain language ending in 요 followed by a period.
 Explain what is visible in THIS image and why it helps
-with THIS task. For a guide, quote the exact selected label with Korean quotes ‘ ’. If a
+with THIS task. The explanation is a reason, not an instruction: never use 누르다, 눌러, 탭,
+터치, 클릭 or 주세요 in it. Say 선택하면 or 고르면 instead, and end every sentence with
+있어요, 보여요, 이에요 or 예요. For a guide, quote the exact selected label with Korean quotes ‘ ’. If a
 second, non-private visible label helps explain the screen, give its index as reason_clue_index
 and optionally quote it as well. Do not quote any other label. For stop or done on an ordinary
 screen, quote only the visible label that supports the assessment and give its index. Use -1
